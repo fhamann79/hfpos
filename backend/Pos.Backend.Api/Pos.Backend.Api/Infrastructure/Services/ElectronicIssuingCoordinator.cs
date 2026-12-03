@@ -46,7 +46,8 @@ public sealed class ElectronicIssuingCoordinator(PosDbContext context, IOptions<
         var owner = Guid.NewGuid();
         var size = Math.Clamp(batchSize, 1, 8);
         // The transaction ends before any company/authorization/document lock is acquired.
-        return await context.ElectronicIssuingJobs.FromSqlInterpolated($@"
+        // Expired reservations still spend budget; retire a spent row without giving it another owner.
+        var rows = await context.ElectronicIssuingJobs.FromSqlInterpolated($@"
             WITH candidates AS (
                 SELECT ""Id"" FROM ""ElectronicIssuingJobs""
                 WHERE ""AutomaticRequested"" AND ""State"" IN (0,1,2,3)
@@ -55,13 +56,21 @@ public sealed class ElectronicIssuingCoordinator(PosDbContext context, IOptions<
                 ORDER BY ""NextAttemptAt"", ""Id"" LIMIT {size} FOR UPDATE SKIP LOCKED
             )
             UPDATE ""ElectronicIssuingJobs"" j SET
-                ""LeaseToken"" = {owner}, ""Fence"" = j.""Fence"" + 1,
-                ""LeaseExpiresAt"" = clock_timestamp() + interval '2 minutes',
-                ""State"" = 1, ""AttemptCount"" = j.""AttemptCount"" + 1,
+                ""LeaseToken"" = CASE WHEN j.""AttemptCount"" < {MaximumAttempts} THEN {owner} ELSE NULL END,
+                ""Fence"" = j.""Fence"" + 1,
+                ""LeaseExpiresAt"" = CASE WHEN j.""AttemptCount"" < {MaximumAttempts}
+                    THEN clock_timestamp() + interval '2 minutes' ELSE NULL END,
+                ""State"" = CASE WHEN j.""AttemptCount"" < {MaximumAttempts} THEN 1 ELSE 6 END,
+                ""AttemptCount"" = CASE WHEN j.""AttemptCount"" < {MaximumAttempts}
+                    THEN j.""AttemptCount"" + 1 ELSE j.""AttemptCount"" END,
+                ""SafeError"" = CASE WHEN j.""AttemptCount"" < {MaximumAttempts} THEN j.""SafeError""
+                    WHEN j.""SafeError"" = {FiscalRecoveryEvidence.SequenceConflict} THEN j.""SafeError""
+                    ELSE 'FISCAL_ATTEMPTS_EXHAUSTED' END,
                 ""Phase"" = CASE WHEN j.""Phase"" = 2 THEN 3 ELSE j.""Phase"" END,
                 ""UpdatedAt"" = clock_timestamp()
             FROM candidates c WHERE j.""Id"" = c.""Id"" RETURNING j.*")
             .AsNoTracking().ToListAsync(ct);
+        return rows.Where(job => job.LeaseToken == owner).ToArray();
     }
 
     public async Task<bool> HeartbeatAsync(ElectronicIssuingJob claim, CancellationToken ct)

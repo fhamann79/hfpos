@@ -44,7 +44,9 @@ public partial class SriSubmissionService
         SriAuthorizationResponse authorization;
         try
         {
-            authorization = await _sriWebServiceClient.CheckAuthorizationAsync(key, environment, ct);
+            authorization = _sriWebServiceClient is SriWebServiceClient client
+                ? await client.CheckAuthorizationAsync(key, environment, SriTransportMode.Extraordinary, ct)
+                : await _sriWebServiceClient.CheckAuthorizationAsync(key, environment, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -64,7 +66,12 @@ public partial class SriSubmissionService
         {
             if (!await _coordinator.RefreshRecoveryLeaseAsync(admission, ct))
                 throw new InvalidOperationException("FISCAL_LEASE_LOST");
-            try { validity = await _sriWebServiceClient.CheckValidityAsync(key, environment, ct); }
+            try
+            {
+                validity = _sriWebServiceClient is SriWebServiceClient client
+                    ? await client.CheckValidityAsync(key, environment, SriTransportMode.Extraordinary, ct)
+                    : await _sriWebServiceClient.CheckValidityAsync(key, environment, ct);
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 validity = new(SriValidityEvidence.Inconclusive);
@@ -148,7 +155,9 @@ public partial class SriSubmissionService
                 if (Stopwatch.GetElapsedTime(firstProbe) >= ElectronicIssuingCoordinator.LeaseDuration)
                     throw new InvalidOperationException(FiscalRecoveryEvidence.ValidityInconclusive);
                 dispatchStarted = true;
-                return _sriWebServiceClient.SubmitAsync(original.SriSignedXml!, environment, ct);
+                return _sriWebServiceClient is SriWebServiceClient client
+                    ? client.SubmitAsync(original.SriSignedXml!, environment, SriTransportMode.Extraordinary, ct)
+                    : _sriWebServiceClient.SubmitAsync(original.SriSignedXml!, environment, ct);
             }, ct);
         }
         catch (Exception ex) when (dispatchStarted && ex is not OperationCanceledException)

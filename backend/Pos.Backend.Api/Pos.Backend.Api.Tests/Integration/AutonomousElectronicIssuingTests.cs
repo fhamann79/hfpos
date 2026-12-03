@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Data.Common;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -20,11 +22,12 @@ using Pos.Backend.Api.Core.Services;
 using Pos.Backend.Api.Infrastructure.Data;
 using Pos.Backend.Api.Infrastructure.Services;
 using Pos.Backend.Api.Tests.Infrastructure;
+using Xunit.Abstractions;
 
 namespace Pos.Backend.Api.Tests.Integration;
 
 [Collection(PostgresIntegrationCollection.Name)]
-public sealed class AutonomousElectronicIssuingTests(PostgresDatabaseFixture database) : IAsyncLifetime
+public sealed class AutonomousElectronicIssuingTests(PostgresDatabaseFixture database, ITestOutputHelper output) : IAsyncLifetime
 {
     public Task InitializeAsync() => database.ResetDataAsync();
     public Task DisposeAsync() => Task.CompletedTask;
@@ -653,6 +656,7 @@ public sealed class AutonomousElectronicIssuingTests(PostgresDatabaseFixture dat
         {
             var job = await verify.ElectronicIssuingJobs.SingleAsync();
             Assert.Equal(ElectronicIssuingJobState.ManualAttention, job.State); Assert.Equal(12, job.AttemptCount);
+            Assert.Equal("FISCAL_ATTEMPTS_EXHAUSTED", job.SafeError);
             Assert.True(job.NextAttemptAt > job.UpdatedAt);
         }
         var rejected = await f.SellAsync(); await f.ProcessNextAsync();
@@ -661,6 +665,102 @@ public sealed class AutonomousElectronicIssuingTests(PostgresDatabaseFixture dat
         await using (var scope = f.Worker()) Assert.Empty(await scope.Coordinator.ClaimBatchAsync(2, CancellationToken.None));
         await f.SetDelegationAsync(false);
         await using var db = database.CreateDbContext(); Assert.Equal(2, await db.Sales.CountAsync()); Assert.Equal(2, await db.ElectronicIssuingJobs.CountAsync());
+    }
+
+    [Fact]
+    public async Task Configured_sri_transport_does_not_follow_a_redirect_that_would_repeat_the_post()
+    {
+        var original = 0;
+        var redirected = 0;
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var fake = builder.Build();
+        fake.MapPost("/reception", () =>
+        {
+            Interlocked.Increment(ref original);
+            return Results.Redirect("/redirected", preserveMethod: true);
+        });
+        fake.MapPost("/redirected", () => Interlocked.Increment(ref redirected));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await fake.StartAsync(timeout.Token);
+
+        using var factory = new FiscalApiFactory(database);
+        using var http = factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(ISriWebServiceClient));
+        var client = new SriWebServiceClient(http, Options.Create(new SriOptions
+        {
+            ReceptionTestUrl = fake.Urls.Single() + "/reception"
+        }), NullLogger<SriWebServiceClient>.Instance);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            client.SubmitAsync("<synthetic/>", 1, timeout.Token));
+        Assert.Equal("SRI_RECEPTION_COMMUNICATION_FAILED", error.Message);
+        Assert.Equal(1, original);
+        Assert.Equal(0, redirected);
+    }
+
+    [Fact]
+    public async Task Expired_reservation_before_reception_admission_can_still_make_the_first_post()
+    {
+        var f = await Setup();
+        var sale = await f.SellAsync();
+        await f.ProcessNextAsync();
+        var reserved = await f.ClaimAsync();
+        Assert.Equal(ElectronicIssuingPhase.ReadyToSubmit, reserved.Phase);
+        Assert.Null(reserved.ReceptionStartedAt);
+        Assert.Equal(0, f.Transport.Submissions);
+
+        await f.DueAsync(sale.Id, expire: true);
+        await f.ProcessNextAsync();
+        await using var read = database.CreateDbContext();
+        var job = await read.ElectronicIssuingJobs.AsNoTracking().SingleAsync();
+        Assert.NotNull(job.ReceptionStartedAt);
+        Assert.Equal(reserved.AttemptCount + 1, job.AttemptCount);
+        Assert.Equal(sale.AccessKey, (await read.Sales.AsNoTracking().SingleAsync()).AccessKey);
+        Assert.Equal(1, f.Transport.Submissions);
+        Assert.Equal(0, f.Transport.Queries);
+    }
+
+    [Fact]
+    public async Task Expired_final_claim_stops_without_another_attempt_and_only_manual_resume_resets_budget()
+    {
+        var f = await Setup();
+        var sale = await f.SellAsync();
+        await f.ProcessNextAsync();
+        f.Transport.Reception = _ => throw new InvalidOperationException("SRI_RECEPTION_COMMUNICATION_FAILED");
+        await f.ProcessNextAsync();
+        await using var read = database.CreateDbContext();
+        var original = await read.ElectronicIssuingJobs.AsNoTracking().SingleAsync();
+        for (var i = original.AttemptCount; i < ElectronicIssuingCoordinator.MaximumAttempts; i++)
+        {
+            await f.DueAsync(sale.Id, expire: true);
+            var reserved = await f.ClaimAsync();
+            Assert.Equal(i + 1, reserved.AttemptCount);
+        }
+        await using var first = f.Worker();
+        await using var second = f.Worker();
+        Assert.Empty(await first.Coordinator.ClaimBatchAsync(1, default)); // Still held by the last worker.
+        await f.DueAsync(sale.Id, expire: true);
+        var racers = await Task.WhenAll(first.Coordinator.ClaimBatchAsync(1, default), second.Coordinator.ClaimBatchAsync(1, default));
+        Assert.All(racers, claims => Assert.Empty(claims));
+        var stopped = await read.ElectronicIssuingJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(ElectronicIssuingCoordinator.MaximumAttempts, stopped.AttemptCount);
+        Assert.Equal(ElectronicIssuingJobState.ManualAttention, stopped.State);
+        Assert.Equal(ElectronicIssuingPhase.UnknownReception, stopped.Phase);
+        Assert.Equal("FISCAL_ATTEMPTS_EXHAUSTED", stopped.SafeError);
+        Assert.Equal(original.ReceptionStartedAt, stopped.ReceptionStartedAt);
+        Assert.Null(stopped.LeaseToken);
+        Assert.Equal(1, f.Transport.Submissions);
+        Assert.Equal(0, f.Transport.Queries);
+
+        await first.Coordinator.ResumeAsync(sale.Id, f.Admin, default);
+        var resumed = await read.ElectronicIssuingJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(0, resumed.AttemptCount);
+        Assert.Equal(original.ReceptionStartedAt, resumed.ReceptionStartedAt);
+        await f.ProcessNextAsync();
+        Assert.Equal(1, f.Transport.Submissions);
+        Assert.Equal(1, f.Transport.Queries);
+        output.WriteLine($"Expired claim: {stopped.State}, {stopped.SafeError}, {stopped.AttemptCount} reservations. "
+            + $"Manual resume: {resumed.AttemptCount} reservations before processing, "
+            + $"{f.Transport.Submissions} total reception POST, {f.Transport.Queries} authorization query, marker preserved.");
     }
 
     [Fact]
@@ -691,7 +791,11 @@ public sealed class AutonomousElectronicIssuingTests(PostgresDatabaseFixture dat
         await f.ProcessNextAsync();
         if (authorization)
         {
-            f.Transport.Authorization = _ => Task.FromResult(new Core.Models.SriAuthorizationResponse { Estado = "NO AUTORIZADO" });
+            f.Transport.Authorization = _ => Task.FromResult(new Core.Models.SriAuthorizationResponse
+            {
+                Estado = "NO AUTORIZADO", ConsultedAccessKey = sale.AccessKey, HasSingleAuthorizationRecord = true,
+                AuthorizationEnvironment = "PRUEBAS", AuthorizedXml = f.Transport.SignedXml
+            });
             await f.DueAsync(sale.Id); await f.ProcessNextAsync();
         }
         await using var scope = new TestServiceScope(database, f.Tenant.OperationalContext);
