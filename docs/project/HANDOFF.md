@@ -9,9 +9,9 @@
    abierto. Los ciclos normales posteriores no cierran la incidencia. Ver
    [backlog](BACKLOG.md) para pendientes y bloqueos.
 
-**Frente aprobado y en curso:** ver [#185, alcance R3](https://github.com/fhamann79/hfpos/issues/185#issuecomment-7393806331)
-y [matriz, límites y recorrido sintético](FISCAL_RESILIENCE.md). Distinguir
-diagnóstico de entrega, consultas acotadas y reenvío extraordinario manual.
-No automatizar reenvíos inciertos, no repetir pruebas fiscales reales y no
-activar 533–537. Revisar, correr CI y completar el gate humano antes del merge;
-no equivale a publicación ni autorización R4.
+**Resiliencia fiscal integrada y aceptada en sintético:** [PR #188](https://github.com/fhamann79/hfpos/pull/188),
+[matriz y límites](FISCAL_RESILIENCE.md). No publicada ni desplegada.
+#185 queda en observación por el origen no esclarecido del HTTP 500 de RC12,
+no por implementación pendiente del alcance R3. No automatizar reenvíos
+inciertos ni repetir pruebas fiscales reales. Sin autorización de RC13, R4
+ni siguiente desarrollo funcional.

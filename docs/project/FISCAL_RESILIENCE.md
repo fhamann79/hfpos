@@ -1,8 +1,11 @@
 # Resiliencia fiscal de factura: #185 (R3)
 
 Alcance aprobado en [#185](https://github.com/fhamann79/hfpos/issues/185#issuecomment-7393806331),
-base `3279c37a876f48c0d401ef59823e77624507383d`. Es trabajo de implementación,
-no evidencia de publicación, despliegue ni cierre del incidente RC12.
+base `3279c37a876f48c0d401ef59823e77624507383d`. Implementación integrada por
+[#188](https://github.com/fhamann79/hfpos/pull/188) en
+[`0592510`](https://github.com/fhamann79/hfpos/commit/0592510b7fa996e7f96d9054d412096e3171cb7e).
+No se publicó ni desplegó; #185 sigue abierto por el HTTP 500 de RC12 cuyo
+origen no se pudo atribuir al SRI final ni a un intermediario.
 Se conserva la [recuperación extraordinaria manual](../testing/fiscal-reception-recovery.md).
 
 ## Evidencia, acción y STOP
@@ -77,7 +80,14 @@ autorización probada no cambia. El estado interno del rechazo es
 `NO AUTORIZADO` y la respuesta auditada conserva el valor original.
 No cambia la interpretación de las notas de crédito ni de las consultas manuales.
 
-## Validación humana pre-merge requerida
+## Validación Humana Pre-Merge
+
+**VALIDADO OK:** Fernando reportó 19/19 pruebas exitosas, 0 fallidas y 0
+omitidas, en los cinco grupos del recorrido sintético sobre el HEAD
+`1133ff609239c04fdeb0dce033fdc5f01d409770`. Ver
+[aceptación registrada](https://github.com/fhamann79/hfpos/pull/188#issuecomment-7394711114)
+y [revisión independiente B0/M0](https://github.com/fhamann79/hfpos/pull/188#issuecomment-7394441590).
+Se conserva el procedimiento para regresiones, no como validación pendiente.
 
 Un solo recorrido sintético a cargo de Fernando, en PostgreSQL desechable y
 con SRI simulado. Sobre el HEAD candidato y sin coexistir con otra prueba en
@@ -98,5 +108,5 @@ dotnet test backend/Pos.Backend.Api/Pos.Backend.Api.Tests/Pos.Backend.Api.Tests.
 ```
 
 Usar SDK .NET 10 y configurar `HF_POS_TEST_CONNECTION_STRING` para el
-PostgreSQL desechable del recorrido. Registrar una sola aceptación `VALIDADO OK` tras el recorrido. Pendientes
-también la revisión independiente y la CI del HEAD publicado.
+PostgreSQL desechable del recorrido. La aceptación de este PR no autoriza
+publicación, despliegue ni reenvío extraordinario autónomo.
