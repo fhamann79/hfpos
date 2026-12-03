@@ -791,7 +791,11 @@ public sealed class AutonomousElectronicIssuingTests(PostgresDatabaseFixture dat
         await f.ProcessNextAsync();
         if (authorization)
         {
-            f.Transport.Authorization = _ => Task.FromResult(new Core.Models.SriAuthorizationResponse { Estado = "NO AUTORIZADO" });
+            f.Transport.Authorization = _ => Task.FromResult(new Core.Models.SriAuthorizationResponse
+            {
+                Estado = "NO AUTORIZADO", ConsultedAccessKey = sale.AccessKey, HasSingleAuthorizationRecord = true,
+                AuthorizationEnvironment = "PRUEBAS", AuthorizedXml = f.Transport.SignedXml
+            });
             await f.DueAsync(sale.Id); await f.ProcessNextAsync();
         }
         await using var scope = new TestServiceScope(database, f.Tenant.OperationalContext);

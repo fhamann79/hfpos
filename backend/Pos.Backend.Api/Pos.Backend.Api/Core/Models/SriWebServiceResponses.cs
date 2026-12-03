@@ -47,6 +47,8 @@ public sealed class SriAuthorizationResponse
     public string? ConsultedAccessKey { get; init; }
     public bool HasExplicitEmptyResult { get; init; }
     public bool HasSingleAuthorizationRecord { get; init; }
+    internal bool HasMultipleAuthorizationRecords { get; init; }
+    internal bool HasTerminalAuthorizationClaim { get; init; }
     public string? AuthorizationEnvironment { get; init; }
 
     public string? AuthorizationNumber { get; init; }

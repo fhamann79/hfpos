@@ -58,7 +58,7 @@ public class SriWebServiceClient : ISriWebServiceClient
     internal Task<SriAuthorizationResponse> CheckAuthorizationAsync(string accessKey, int environment, SriTransportMode mode, CancellationToken ct)
         => ExecuteAsync(Operation.Authorization, mode, environment,
             () => (ResolveAuthorizationEndpoint(environment), BuildAuthorizationEnvelope(accessKey)),
-            ParseAuthorizationResponse, "SRI_AUTHORIZATION_COMMUNICATION_FAILED", ct);
+            raw => ParseAuthorizationResponse(raw, mode == SriTransportMode.Delegated), "SRI_AUTHORIZATION_COMMUNICATION_FAILED", ct);
 
     public Task<SriValidityResponse> CheckValidityAsync(string accessKey, int environment, CancellationToken cancellationToken = default)
         => CheckValidityAsync(accessKey, environment, SriTransportMode.Direct, cancellationToken);
@@ -256,13 +256,16 @@ public class SriWebServiceClient : ISriWebServiceClient
         };
     }
 
-    private static SriAuthorizationResponse ParseAuthorizationResponse(string rawResponseXml)
+    private static SriAuthorizationResponse ParseAuthorizationResponse(string rawResponseXml, bool delegated)
     {
         var document = XDocument.Parse(rawResponseXml, LoadOptions.PreserveWhitespace);
-        var authorizationNode = Descendants(document, "autorizacion").FirstOrDefault();
-        var responseContainer = authorizationNode ?? (XContainer)document;
-        var estado = FirstValue(responseContainer, "estado")?.Trim().ToUpperInvariant();
-        var (consultedKey, emptyResult, record) = ReadAuthorizationEvidence(document);
+        var authorizationNodes = Descendants(document, "autorizacion").Take(2).ToArray();
+        var authorizationNode = authorizationNodes.FirstOrDefault();
+        var (consultedKey, emptyResult, record, declaredMultiple) = ReadAuthorizationEvidence(document);
+        var multiple = delegated && (authorizationNodes.Length > 1 || declaredMultiple);
+        var responseContainer = multiple ? document : authorizationNode ?? (XContainer)document;
+        var estado = multiple ? null : FirstValue(responseContainer, "estado")?.ToUpperInvariant();
+        var officialRejection = delegated && estado == "RECHAZADO";
         bool IsDirectField(string field)
         {
             var nodes = record?.Elements(field).Take(2).ToArray();
@@ -274,22 +277,26 @@ public class SriWebServiceClient : ISriWebServiceClient
         {
             RawResponseXml = rawResponseXml,
             Estado = string.IsNullOrWhiteSpace(estado) ? "PENDIENTE" : estado,
-            ConsultedAccessKey = consultedKey,
+            ConsultedAccessKey = delegated ? consultedKey?.Trim() : consultedKey,
             HasExplicitEmptyResult = emptyResult,
-            HasSingleAuthorizationRecord = record is not null && ReferenceEquals(record, authorizationNode)
-                && IsDirectField("estado") && (estado is not ("AUTORIZADO" or "NO AUTORIZADO")
+            HasMultipleAuthorizationRecords = multiple,
+            HasTerminalAuthorizationClaim = multiple && Descendants(document, "estado").Any(e =>
+                e.Value.Trim().ToUpperInvariant() is "AUTORIZADO" or "NO AUTORIZADO" or "RECHAZADO"),
+            HasSingleAuthorizationRecord = !multiple && record is not null && ReferenceEquals(record, authorizationNode)
+                && IsDirectField("estado") && (!officialRejection && estado is not ("AUTORIZADO" or "NO AUTORIZADO")
                     || (IsDirectField("ambiente") && IsDirectField("comprobante")
                         && (IsDirectField("numeroAutorizacion")
-                            || estado == "NO AUTORIZADO" && !Descendants(record, "numeroAutorizacion").Any()))),
+                            || (officialRejection || estado == "NO AUTORIZADO") && !Descendants(record, "numeroAutorizacion").Any()))),
             AuthorizationEnvironment = record?.Element("ambiente")?.Value.Trim(),
-            AuthorizationNumber = FirstValue(responseContainer, "numeroAutorizacion"),
-            AuthorizationDate = ParseSriDate(FirstValue(responseContainer, "fechaAutorizacion")),
-            AuthorizedXml = FirstValue(responseContainer, "comprobante"),
+            AuthorizationNumber = multiple ? null : officialRejection
+                ? record?.Element("numeroAutorizacion")?.Value.Trim() : FirstValue(responseContainer, "numeroAutorizacion"),
+            AuthorizationDate = multiple ? null : ParseSriDate(FirstValue(responseContainer, "fechaAutorizacion")),
+            AuthorizedXml = multiple ? null : FirstValue(responseContainer, "comprobante"),
             Messages = ParseMessages(responseContainer)
         };
     }
 
-    private static (string? Key, bool Empty, XElement? Record) ReadAuthorizationEvidence(XDocument document)
+    private static (string? Key, bool Empty, XElement? Record, bool DeclaredMultiple) ReadAuthorizationEvidence(XDocument document)
     {
         XNamespace sri = AuthorizationNamespace;
         var result = ReadSoapResult(document, sri + "autorizacionComprobanteResponse", "RespuestaAutorizacionComprobante");
@@ -297,18 +304,20 @@ public class SriWebServiceClient : ISriWebServiceClient
         var keys = result.Elements("claveAccesoConsultada").Take(2).ToArray();
         var counts = result.Elements("numeroComprobantes").Take(2).ToArray();
         var lists = result.Elements("autorizaciones").Take(2).ToArray();
+        var multiple = counts.Any(count => int.TryParse(count.Value.Trim(), NumberStyles.None,
+            CultureInfo.InvariantCulture, out var value) && value > 1);
         if (keys is not [var key] || key.HasElements || counts is not [var count] || count.HasElements
             || lists.Length > 1 || result.Elements().Any(e =>
                 e.Name != "claveAccesoConsultada" && e.Name != "numeroComprobantes" && e.Name != "autorizaciones"))
-            return default;
+            return (null, false, null, multiple);
 
         var list = lists.SingleOrDefault();
         var records = list?.Elements().Take(2).ToArray() ?? [];
         if (list?.Nodes().OfType<XText>().Any(t => !string.IsNullOrWhiteSpace(t.Value)) == true)
-            return default;
+            return (null, false, null, multiple);
         return (key.Value, count.Value.Trim() == "0" && records.Length == 0
             && !document.Descendants().Any(e => e.Name.LocalName is "estado" or "Fault" or "faultstring"),
-            count.Value.Trim() == "1" && records is [var record] && record.Name == "autorizacion" ? record : null);
+            count.Value.Trim() == "1" && records is [var record] && record.Name == "autorizacion" ? record : null, multiple);
     }
 
     internal static SriValidityResponse ParseValidityResponse(string rawXml, string expectedKey)

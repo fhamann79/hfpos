@@ -15,7 +15,7 @@ Se conserva la [recuperación extraordinaria manual](../testing/fiscal-reception
 | `RECIBIDA` ordinaria | Recepción informada, no autorización. | Conservar el circuito ordinario de autorización, no reenviar. |
 | Consulta sin registros, 99 de validez, respuesta genérica o un pendiente no contradictorio | Estado de la consulta, no inexistencia fiscal ni permiso de recepción. | Mantener el estado fiscal y consultar dentro del presupuesto. No agregar consulta automática de validez. |
 | 43 (clave registrada) o 70 (procesamiento) sin evidencia terminal incompatible | Hay evidencia para consultar, no permiso de reenviar. | Consulta acotada. Un 43 no reemplaza la prueba de identidad para conciliar; 70 junto con un resultado terminal se considera contradictorio. |
-| 45, o resultado terminal incompatible/no verificable en recuperación (clave, ambiente, registro único, XML firmado, número) | No se puede aplicar la respuesta al original con seguridad. | STOP: atención manual, sin sustituir el estado fiscal ni reenviar. 45 conserva su barrera existente de reanudación. |
+| 45, resultado terminal no verificable, o respuesta múltiple con señal terminal | No hay un resultado único que se pueda aplicar al original. `PENDIENTE` y `AUTORIZADO` juntos son contradictorios en ambos órdenes, incluso tras `RECIBIDA`. | STOP: atención manual, sin aplicar el primer registro, cambiar el estado fiscal ni reenviar. 45 conserva su barrera existente de reanudación. |
 | Autorización o rechazo verificable de recepción incierta | Un registro inequívoco de autorización, para la clave y ambiente originales, con el mismo XML firmado y número conforme; sin señal contradictoria. | Aplicar el resultado y cerrar solo si el lease/fence, la identidad operativa y el comprobante siguen vigentes en la escritura. No degradar autorizados ni reabrir rechazos definitivos. |
 | Se perdió el fence, cambió la identidad o se agotó el cupo | El proceso no puede escribir el resultado o no queda una admisión automática. | Sin constancia de resultado de un dueño obsoleto. Al vencer un último lease, atención manual sin claim número 13. Solo un `Resume` manual autorizado renueva el presupuesto, no habilita reenvío de una recepción incierta. |
 
@@ -48,6 +48,11 @@ Ante indisponibilidad, no se garantiza una nueva recepción.
   es telemetría de transporte, no una constancia de autorización. Publicar
   solo agregados de esos campos: el contexto HTTP general de la aplicación
   sigue siendo interno. La auditoría fiscal existente conserva sus controles.
+- Se mantiene la lectura HTTP con búfer y un único timeout para la operación.
+  Si la lectura del cuerpo falla antes de que `HttpClient` entregue la respuesta
+  (por ejemplo, un HTTP 500 con cuerpo truncado), el estado HTTP y el Fault
+  pueden no estar disponibles. Registrar solo lo observado; sigue siendo
+  recepción incierta, no prueba de que el POST no salió.
 - Sin cambios de API, esquema, permisos, numeración, stock, caja ni requisitos
   para el reenvío extraordinario manual. El ajuste del cliente HTTP compartido
   también evita seguir redirecciones fiscalmente para las llamadas directas.
@@ -63,6 +68,15 @@ La ventana descrita desde `RECIBIDA` no es un umbral de reenvío. El 70
 excluye el reenvío durante procesamiento; el 99 exacto informa solo esa
 consulta de validez. Las fuentes no garantizan ejecución remota exactamente una vez.
 
+El ejemplo de rechazo de autorización de §7.2 usa `RECHAZADO` y omite
+`numeroAutorizacion`. Solo en la factura delegada se reconoce junto con
+`NO AUTORIZADO`: se exige un registro único de la clave y ambiente esperados,
+XML firmado original y ausencia de contradicción, aun con recepción confirmada.
+Si `RECHAZADO` incluye número, debe coincidir; el requisito de número de la
+autorización probada no cambia. El estado interno del rechazo es
+`NO AUTORIZADO` y la respuesta auditada conserva el valor original.
+No cambia la interpretación de las notas de crédito ni de las consultas manuales.
+
 ## Validación humana pre-merge requerida
 
 Un solo recorrido sintético a cargo de Fernando, en PostgreSQL desechable y
@@ -75,10 +89,12 @@ el mismo número, clave y XML, pero una terminal incompatible lleva a atención;
 (3) el último lease vencido no produce una reserva extra y el `Resume`
 manual solo reabre consultas si hubo recepción admitida. Revisar el evento
 sanitizado y que la auditoría pertenezca al comprobante original.
+Incluir también un `RECHAZADO` verificable y otro no verificable, y ambos
+órdenes de la respuesta múltiple; ninguno debe crear otro POST.
 La salida detallada muestra solo recuentos, estados y categorías sintéticas:
 
 ```powershell
-dotnet test backend/Pos.Backend.Api/Pos.Backend.Api.Tests/Pos.Backend.Api.Tests.csproj --configuration Release --filter 'FullyQualifiedName~Delegated_reception_failure_keeps_original|FullyQualifiedName~Contradictory_terminal_authorization|FullyQualifiedName~Expired_final_claim_stops' --logger 'console;verbosity=detailed'
+dotnet test backend/Pos.Backend.Api/Pos.Backend.Api.Tests/Pos.Backend.Api.Tests.csproj --configuration Release --filter 'FullyQualifiedName~Delegated_reception_failure_keeps_original|FullyQualifiedName~Contradictory_terminal_authorization|FullyQualifiedName~Expired_final_claim_stops|FullyQualifiedName~Delegated_official_rejection|FullyQualifiedName~Delegated_multiple_records' --logger 'console;verbosity=detailed'
 ```
 
 Usar SDK .NET 10 y configurar `HF_POS_TEST_CONNECTION_STRING` para el

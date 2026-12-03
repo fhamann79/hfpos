@@ -170,18 +170,23 @@ public partial class SriSubmissionService : ISriSubmissionService
         ElectronicIssuingCoordinator.Admission admission, SriAuthorizationResponse response, int environment,
         bool requireProvenResult = false, Guid? recoveryEvidenceId = null, DateTime? checkedAt = null)
     {
-            var signal = FiscalRecoveryEvidence.ResponseSignal(response, includeProcessingState: requireProvenResult);
-            var keyMatches = response.ConsultedAccessKey == trackedSale.AccessKey;
             var isAutomatic = admission.DelegationId.HasValue;
-            var positive = response.IsAuthorized && signal != FiscalRecoveryEvidence.SequenceConflict
+            var officialRejection = isAutomatic && response.Estado == "RECHAZADO";
+            var rejectionReported = response.IsRejected || officialRejection;
+            var multiple = isAutomatic && response.HasMultipleAuthorizationRecords;
+            var requireProof = requireProvenResult || isAutomatic && rejectionReported;
+            var signal = FiscalRecoveryEvidence.ResponseSignal(response, includeProcessingState: requireProof || multiple);
+            var keyMatches = response.ConsultedAccessKey == trackedSale.AccessKey;
+            var positive = !multiple && response.IsAuthorized && signal != FiscalRecoveryEvidence.SequenceConflict
             && !(isAutomatic && signal == FiscalRecoveryEvidence.Processing)
-            && ((!requireProvenResult && signal is null) || FiscalRecoveryEvidence.IsOriginalAuthorizationRecord(response, trackedSale));
-            var rejected = response.IsRejected && signal is null
-            && (!requireProvenResult || FiscalRecoveryEvidence.IsOriginalAuthorizationRecord(response, trackedSale));
+            && ((!requireProof && signal is null) || FiscalRecoveryEvidence.IsOriginalAuthorizationRecord(response, trackedSale));
+            var rejected = !multiple && rejectionReported && signal is null
+            && (!requireProof || FiscalRecoveryEvidence.IsOriginalAuthorizationRecord(response, trackedSale, officialRejection));
             // A terminal claim that we cannot safely apply requires an operator, not another automatic poll.
-            var contradictoryTerminal = isAutomatic && (response.IsAuthorized || response.IsRejected) && !positive && !rejected;
+            var terminalReported = response.IsAuthorized || rejectionReported || multiple && response.HasTerminalAuthorizationClaim;
+            var contradictoryTerminal = isAutomatic && terminalReported && !positive && !rejected;
             var empty = keyMatches && response.HasExplicitEmptyResult && response.Messages.Count == 0
-                && signal is null && !response.IsAuthorized && !response.IsRejected;
+                && signal is null && !multiple && !terminalReported;
             var now = checkedAt ?? DateTime.UtcNow;
             string? postCommitError = null;
             var attempt = BuildBaseAttempt(
@@ -195,8 +200,9 @@ public partial class SriSubmissionService : ISriSubmissionService
                 : rejected
                     ? SriSubmissionAttemptStatus.Failed
                     : SriSubmissionAttemptStatus.Pending;
-            attempt.AuthorizationStatus = (requireProvenResult || signal is not null) && !positive && !rejected
-                ? (empty ? "SIN_REGISTROS" : null) : response.Estado;
+            attempt.AuthorizationStatus = rejected && officialRejection ? "NO AUTORIZADO"
+                : (requireProof || multiple || signal is not null) && !positive && !rejected
+                    ? (empty ? "SIN_REGISTROS" : null) : response.Estado;
             attempt.FiscalDelegationId = admission.DelegationId;
             attempt.RecoveryEvidenceId = recoveryEvidenceId;
             attempt.AuthorizationNumber = response.AuthorizationNumber;
@@ -230,9 +236,10 @@ public partial class SriSubmissionService : ISriSubmissionService
                     && !contradictoryTerminal && signal != FiscalRecoveryEvidence.SequenceConflict)
                     trackedSale.DocumentStatus = SaleDocumentStatus.PendingAuthorization;
                 trackedSale.SriLastSubmissionError = response.ErrorSummary ?? "Autorización pendiente en SRI.";
-                attempt.ErrorCode = signal ?? (requireProvenResult
-                    ? empty ? FiscalRecoveryEvidence.NoRecords
-                        : contradictoryTerminal || keyMatches && (response.IsAuthorized || response.IsRejected) ? FiscalRecoveryEvidence.AuthorizationUnverified
+                attempt.ErrorCode = signal ?? (contradictoryTerminal ? FiscalRecoveryEvidence.AuthorizationUnverified
+                    : requireProof || multiple
+                        ? empty ? FiscalRecoveryEvidence.NoRecords
+                        : keyMatches && terminalReported ? FiscalRecoveryEvidence.AuthorizationUnverified
                         : FiscalRecoveryEvidence.Inconclusive
                     : "SRI_AUTHORIZATION_PENDING");
                 attempt.ErrorMessage ??= trackedSale.SriLastSubmissionError;

@@ -51,7 +51,7 @@ internal static class FiscalRecoveryEvidence
             : messages == Processing || raw == Processing ? Processing : messages ?? raw;
     }
 
-    internal static bool IsOriginalAuthorizationRecord(SriAuthorizationResponse response, Sale sale)
+    internal static bool IsOriginalAuthorizationRecord(SriAuthorizationResponse response, Sale sale, bool officialRejection = false)
     {
         var environmentMatches = (sale.SriEnvironment, response.AuthorizationEnvironment?.Trim().ToUpperInvariant()) switch
         {
@@ -59,7 +59,8 @@ internal static class FiscalRecoveryEvidence
             _ => false
         };
         var authorizationNumberMatches = response.AuthorizationNumber == sale.AccessKey
-            || response.IsRejected && string.IsNullOrEmpty(response.AuthorizationNumber);
+            || response.IsRejected && string.IsNullOrEmpty(response.AuthorizationNumber)
+            || officialRejection && response.AuthorizationNumber is null;
         if (response.ConsultedAccessKey != sale.AccessKey || !authorizationNumberMatches
             || !response.HasSingleAuthorizationRecord || !environmentMatches
             || string.IsNullOrWhiteSpace(response.AuthorizedXml) || string.IsNullOrWhiteSpace(sale.SriSignedXml))
