@@ -1,0 +1,86 @@
+# Resiliencia fiscal de factura: #185 (R3)
+
+Alcance aprobado en [#185](https://github.com/fhamann79/hfpos/issues/185#issuecomment-7393806331),
+base `3279c37a876f48c0d401ef59823e77624507383d`. Es trabajo de implementación,
+no evidencia de publicación, despliegue ni cierre del incidente RC12.
+Se conserva la [recuperación extraordinaria manual](../testing/fiscal-reception-recovery.md).
+
+## Evidencia, acción y STOP
+
+| Estado / evento | Qué demuestra | Acción automática / condición STOP |
+| --- | --- | --- |
+| Reserva o fallo local **antes** de admitir recepción | Sin marcador ni evidencia histórica, el POST no está autorizado en ese flujo. | Conservar la recuperación existente del claim vencido y de fallos locales transitorios antes de la admisión. Validar de nuevo tenant, delegación, contexto y comprobante. Detener por política, identidad o cupo. |
+| Admisión durable; caída antes de saber si hubo despacho | `ReceptionStartedAt` protege el punto de no retorno; una caída no prueba si el POST llegó a salir. | Reclamar como recepción incierta y solo consultar. No limpiar el marcador ni reutilizarlo para otro POST. |
+| HTTP 3xx/500 con o sin Fault, DNS/conexión/TLS, reset, EOF, timeout o cancelación tras admisión | El diagnóstico local no prueba que el comprobante no se transmitió ni identifica al emisor final del error. | No seguir redirecciones HTTP del cliente fiscal. Sin reintento de recepción ni fallback al flujo extraordinario. Consultar por clave; si no hay evidencia terminal compatible, pasar a atención al agotar el cupo. |
+| `RECIBIDA` ordinaria | Recepción informada, no autorización. | Conservar el circuito ordinario de autorización, no reenviar. |
+| Consulta sin registros, 99 de validez, respuesta genérica o un pendiente no contradictorio | Estado de la consulta, no inexistencia fiscal ni permiso de recepción. | Mantener el estado fiscal y consultar dentro del presupuesto. No agregar consulta automática de validez. |
+| 43 (clave registrada) o 70 (procesamiento) sin evidencia terminal incompatible | Hay evidencia para consultar, no permiso de reenviar. | Consulta acotada. Un 43 no reemplaza la prueba de identidad para conciliar; 70 junto con un resultado terminal se considera contradictorio. |
+| 45, o resultado terminal incompatible/no verificable en recuperación (clave, ambiente, registro único, XML firmado, número) | No se puede aplicar la respuesta al original con seguridad. | STOP: atención manual, sin sustituir el estado fiscal ni reenviar. 45 conserva su barrera existente de reanudación. |
+| Autorización o rechazo verificable de recepción incierta | Un registro inequívoco de autorización, para la clave y ambiente originales, con el mismo XML firmado y número conforme; sin señal contradictoria. | Aplicar el resultado y cerrar solo si el lease/fence, la identidad operativa y el comprobante siguen vigentes en la escritura. No degradar autorizados ni reabrir rechazos definitivos. |
+| Se perdió el fence, cambió la identidad o se agotó el cupo | El proceso no puede escribir el resultado o no queda una admisión automática. | Sin constancia de resultado de un dueño obsoleto. Al vencer un último lease, atención manual sin claim número 13. Solo un `Resume` manual autorizado renueva el presupuesto, no habilita reenvío de una recepción incierta. |
+
+No se identificó un fallo de transporte **posadmisión** cuya frontera de no
+despacho sea demostrable extremo a extremo. La categoría .NET describe lo
+observado, no descarta fallback/reintentos internos ni el papel de un proxy.
+No se agregó reintento de POST. Un reenvío autónomo por incertidumbre sigue
+fuera de alcance: ni la doble ausencia ni una espera fija resuelven carreras
+de visibilidad, respuestas contradictorias o una solicitud original tardía.
+Ante indisponibilidad, no se garantiza una nueva recepción.
+
+## Límites y diagnóstico
+
+- Presupuesto durable existente: 12 reservas automáticas por activación, compartidas
+  entre firma, recepción y consultas; el crash consume su reserva. `Resume`
+  continúa siendo una decisión manual con permiso, no un reset del trabajador.
+- Lease/fence por documento: dos minutos; espera exponencial existente
+  `min(900, 5 * 2^min(8, AttemptCount))` segundos para reprogramaciones.
+  Timeout HTTP por defecto de 30 s; la espera no es un umbral fiscal. Sin jitter
+  nuevo, segunda consulta automática, barrido histórico ni resurrección masiva.
+- Un trabajo concurrente por instancia del worker (`ClaimBatch(1)`, pausa
+  existente de 2 s), no un límite global ni por tenant. Las réplicas pueden
+  trabajar sobre documentos distintos. No se aumenta el paralelismo ni se
+  garantiza equidad bajo una cola grande; reevaluar si se aumenta la escala.
+- Los campos del evento de transporte registran operación, modalidad (directa, delegada o
+  extraordinaria), fase, ambiente, duración, HTTP cuando se conoce, categoría
+  de error de transporte, timeout/cancelación y categoría SOAP permitida.
+  No contiene claves, XML, cuerpos SOAP, texto de faults, excepciones, URLs ni
+  identidad de personas, documentos o tenants. Se puede contar por categorías;
+  es telemetría de transporte, no una constancia de autorización. Publicar
+  solo agregados de esos campos: el contexto HTTP general de la aplicación
+  sigue siendo interno. La auditoría fiscal existente conserva sus controles.
+- Sin cambios de API, esquema, permisos, numeración, stock, caja ni requisitos
+  para el reenvío extraordinario manual. El ajuste del cliente HTTP compartido
+  también evita seguir redirecciones fiscalmente para las llamadas directas.
+
+## Fuentes y límites
+
+Fuentes verificadas por el coordinador el 3 de diciembre de 2026:
+[Ficha técnica SRI Offline 2.34 (julio 2026), §§7–8 y 12](https://www.sri.gob.ec/o/sri-portlet-biblioteca-alfresco-internet/descargar/f8d9bb36-5632-4f96-b463-b9265b55338c/FICHA%20TE%CC%81CNICA%20COMPROBANTES%20ELECTRO%CC%81NICOS%20ESQUEMA%20OFFLINE%20Versio%CC%81n%202.34.pdf),
+[Resolución 14](https://www.sri.gob.ec/o/sri-portlet-biblioteca-alfresco-internet/descargar?id=137046a6-787c-47fb-a2d7-176595d292dc&nombre=NAC-DGERCGC25-00000014.pdf)
+y [reforma 17](https://www.sri.gob.ec/o/sri-portlet-biblioteca-alfresco-internet/descargar?id=e98fc8a6-299e-4ea9-8de7-2f6c70dbb4f5&nombre=NAC-DGERCGC25-00000017.pdf).
+La obligación de transmisión inmediata rige desde el 1 de enero de 2026.
+La ventana descrita desde `RECIBIDA` no es un umbral de reenvío. El 70
+excluye el reenvío durante procesamiento; el 99 exacto informa solo esa
+consulta de validez. Las fuentes no garantizan ejecución remota exactamente una vez.
+
+## Validación humana pre-merge requerida
+
+Un solo recorrido sintético a cargo de Fernando, en PostgreSQL desechable y
+con SRI simulado. Sobre el HEAD candidato y sin coexistir con otra prueba en
+la misma DB, ejecutar en conjunto los casos cuyos nombres empiezan con
+`Delegated_reception_failure_keeps_original`, `Contradictory_terminal_authorization`
+y `Expired_final_claim_stops`. Comprobar: (1) un HTTP 500 deja un solo POST y
+una consulta vacía no crea otro; (2) la evidencia tardía compatible concilia
+el mismo número, clave y XML, pero una terminal incompatible lleva a atención;
+(3) el último lease vencido no produce una reserva extra y el `Resume`
+manual solo reabre consultas si hubo recepción admitida. Revisar el evento
+sanitizado y que la auditoría pertenezca al comprobante original.
+La salida detallada muestra solo recuentos, estados y categorías sintéticas:
+
+```powershell
+dotnet test backend/Pos.Backend.Api/Pos.Backend.Api.Tests/Pos.Backend.Api.Tests.csproj --configuration Release --filter 'FullyQualifiedName~Delegated_reception_failure_keeps_original|FullyQualifiedName~Contradictory_terminal_authorization|FullyQualifiedName~Expired_final_claim_stops' --logger 'console;verbosity=detailed'
+```
+
+Usar SDK .NET 10 y configurar `HF_POS_TEST_CONNECTION_STRING` para el
+PostgreSQL desechable del recorrido. Registrar una sola aceptación `VALIDADO OK` tras el recorrido. Pendientes
+también la revisión independiente y la CI del HEAD publicado.

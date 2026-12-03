@@ -18,11 +18,12 @@ using Pos.Backend.Api.Core.Security;
 using Pos.Backend.Api.Infrastructure.Data;
 using Pos.Backend.Api.Infrastructure.Services;
 using Pos.Backend.Api.Tests.Infrastructure;
+using Xunit.Abstractions;
 
 namespace Pos.Backend.Api.Tests.Integration;
 
 [Collection(PostgresIntegrationCollection.Name)]
-public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db) : IAsyncLifetime
+public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db, ITestOutputHelper output) : IAsyncLifetime
 {
     private static readonly SriReceptionRecoveryRequest Grounds = new(null, "Recuperar factura", true);
     private const string NoData = "  NO existen   datos para los parámetros \n ingresados ";
@@ -49,7 +50,8 @@ public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db)
         var (fixture, original) = await SeedAsync();
         using var soap = new Soap(original);
         var fence = new HoldAfterDispatchVerification();
-        await using var scope = Scope(fixture, soap, interceptors: [fence]);
+        var transportLog = new SriTransportLog();
+        await using var scope = Scope(fixture, soap, interceptors: [fence], transportLog: transportLog);
         await using var duplicate = Scope(fixture, soap);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -97,6 +99,15 @@ public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db)
         var competingError = await Assert.ThrowsAsync<InvalidOperationException>(async () => await competing!);
         Assert.Contains(competingError.Message, new[] { "FISCAL_DOCUMENT_BUSY", FiscalRecoveryEvidence.Received });
         Assert.Equal(new[] { "authorization", "validity", "reception" }, soap.Calls);
+        Assert.Equal(new[] { "Authorization", "Validity", "Reception" },
+            transportLog.Entries.Select(entry => entry.Fields["Operation"]?.ToString()));
+        Assert.All(transportLog.Entries, entry =>
+        {
+            Assert.Equal("Extraordinary", entry.Fields["Mode"]?.ToString());
+            Assert.Null(entry.Exception);
+            Assert.DoesNotContain(original.AccessKey!, entry.Message);
+            Assert.DoesNotContain("synthetic.invalid", entry.Message);
+        });
         Assert.Equal(original.SriSignedXml, soap.Transmitted);
 
         await using var verify = db.CreateDbContext();
@@ -256,8 +267,10 @@ public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db)
             await worker.Processor.ProcessAsync(await fixture.ClaimAsync(), default);
         Assert.Equal(new[] { "authorization" }, mismatch.Calls);
         Assert.NotEqual(SaleDocumentStatus.Authorized, (await manual.Db.Sales.AsNoTracking().SingleAsync()).DocumentStatus);
+        Assert.Equal(ElectronicIssuingJobState.ManualAttention,
+            (await manual.Db.ElectronicIssuingJobs.AsNoTracking().SingleAsync()).State);
 
-        await fixture.DueAsync(original.Id);
+        await manual.Coordinator.ResumeAsync(original.Id, fixture.Admin, default);
         using var matching = new Soap(original) { Scenario = "same" };
         await using (var worker = Scope(fixture, matching))
             await worker.Processor.ProcessAsync(await fixture.ClaimAsync(), default);
@@ -328,12 +341,125 @@ public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db)
         Assert.Equal(new[] { "authorization", "validity" }, soap.Calls);
     }
 
+    [Theory]
+    [InlineData("http-500")]
+    [InlineData("http-500-fault")]
+    [InlineData("reset-after")]
+    public async Task Delegated_reception_failure_keeps_original_and_consults_until_positive_evidence(string scenario)
+    {
+        var fixture = new AutonomousIssuingFixture(db);
+        await fixture.InitializeAsync("fiscal-185", 985);
+        var sale = await fixture.SellAsync();
+        await fixture.ProcessNextAsync();
+        await using var read = db.CreateDbContext();
+        var original = await read.Sales.AsNoTracking().SingleAsync();
+        using var failed = new Soap(original) { Scenario = scenario };
+        var transportLog = new SriTransportLog();
+        await using (var worker = Scope(fixture, failed, transportLog: transportLog))
+            await worker.Processor.ProcessAsync(await fixture.ClaimAsync(), default);
+        Assert.Equal(new[] { "reception" }, failed.Calls);
+        Assert.Equal(original.SriSignedXml, failed.Transmitted);
+        var log = Assert.Single(transportLog.Entries);
+        Assert.Equal("Delegated", log.Fields["Mode"]?.ToString());
+        Assert.Null(log.Exception);
+        Assert.DoesNotContain("synthetic", log.Message);
+        var uncertain = await read.ElectronicIssuingJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(ElectronicIssuingPhase.UnknownReception, uncertain.Phase);
+        Assert.NotNull(uncertain.ReceptionStartedAt);
+
+        foreach (var response in new[] { "both-empty", "explicit-pending", "same" })
+        {
+            await fixture.DueAsync(sale.Id);
+            using var soap = new Soap(original) { Scenario = response };
+            await using var worker = Scope(fixture, soap);
+            await worker.Processor.ProcessAsync(await fixture.ClaimAsync(), default);
+            Assert.Equal(new[] { "authorization" }, soap.Calls);
+            var current = await read.Sales.AsNoTracking().SingleAsync();
+            Assert.Equal(response == "same", current.DocumentStatus == SaleDocumentStatus.Authorized);
+            Assert.Equal(original.SriSignedXml, current.SriSignedXml);
+            Assert.Equal(original.AccessKey, current.AccessKey);
+            Assert.Equal(original.Number, current.Number);
+        }
+        Assert.Equal(uncertain.ReceptionStartedAt,
+            (await read.ElectronicIssuingJobs.AsNoTracking().SingleAsync()).ReceptionStartedAt);
+        Assert.Single(await read.SriSubmissionAttempts.Where(a => a.AttemptType == SriSubmissionAttemptType.Reception).ToListAsync());
+        Assert.False(await read.SriSubmissionAttempts.AnyAsync(a => a.AttemptType == SriSubmissionAttemptType.ExtraordinaryReception));
+        output.WriteLine($"Synthetic transport: {log.Fields["Mode"]}, HTTP {log.Fields["HttpStatus"] ?? "unavailable"}, "
+            + $"failure {log.Fields["Failure"]}, SOAP Fault {log.Fields["SoapFault"]}. "
+            + "One reception POST, three authorization queries (empty, pending, matching). Original identity preserved and authorized.");
+    }
+
+    [Theory]
+    [InlineData("different", FiscalRecoveryEvidence.AuthorizationUnverified)]
+    [InlineData("same-70", FiscalRecoveryEvidence.Processing)]
+    [InlineData("same-45", FiscalRecoveryEvidence.SequenceConflict)]
+    public async Task Contradictory_terminal_authorization_stops_the_worker_without_changing_fiscal_state(string response, string code)
+    {
+        var (fixture, original) = await SeedAsync();
+        await fixture.DueAsync(original.Id);
+        using var soap = new Soap(original) { Scenario = response };
+        await using var worker = Scope(fixture, soap);
+        await worker.Processor.ProcessAsync(await fixture.ClaimAsync(), default);
+        var current = await worker.Db.Sales.AsNoTracking().SingleAsync();
+        Assert.Equal(original.DocumentStatus, current.DocumentStatus);
+        Assert.Null(current.AuthorizationNumber);
+        var job = await worker.Db.ElectronicIssuingJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(ElectronicIssuingJobState.ManualAttention, job.State);
+        Assert.Equal(code, job.SafeError);
+        await fixture.DueAsync(original.Id);
+        Assert.Empty(await worker.Coordinator.ClaimBatchAsync(1, default));
+        Assert.Equal(new[] { "authorization" }, soap.Calls);
+        output.WriteLine($"Conflicting terminal evidence: {job.State}, {job.SafeError}. "
+            + "Fiscal state unchanged, one authorization query, zero new reception POSTs.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Delegated_positive_response_is_not_committed_after_fence_loss_or_identity_change(bool loseFence)
+    {
+        var (fixture, original) = await SeedAsync();
+        await fixture.DueAsync(original.Id);
+        using var soap = new Soap(original) { Scenario = "same" };
+        ElectronicIssuingJob? successor = null;
+        soap.BeforeReply = async (_, _) =>
+        {
+            if (loseFence)
+            {
+                await fixture.DueAsync(original.Id, expire: true);
+                successor = await fixture.ClaimAsync();
+            }
+            else
+            {
+                await using var write = db.CreateDbContext();
+                await write.Sales.Where(s => s.Id == original.Id)
+                    .ExecuteUpdateAsync(update => update.SetProperty(s => s.SriSignatureHash, "SYNTHETIC-CHANGED-HASH"));
+            }
+        };
+        await using (var worker = Scope(fixture, soap))
+            await worker.Processor.ProcessAsync(await fixture.ClaimAsync(), default);
+        await using var read = db.CreateDbContext();
+        Assert.Equal(new[] { "authorization" }, soap.Calls);
+        Assert.NotEqual(SaleDocumentStatus.Authorized, (await read.Sales.AsNoTracking().SingleAsync()).DocumentStatus);
+        Assert.Single(await read.SriSubmissionAttempts.AsNoTracking().ToListAsync());
+        var job = await read.ElectronicIssuingJobs.AsNoTracking().SingleAsync();
+        if (loseFence)
+        {
+            Assert.NotNull(successor);
+            Assert.Equal(successor.Fence, job.Fence);
+            Assert.Equal(successor.LeaseToken, job.LeaseToken);
+        }
+        else
+            Assert.Equal("FISCAL_DOCUMENT_CONTEXT_CHANGED", job.SafeError);
+    }
+
     private FiscalWorkerTestScope Scope(AutonomousIssuingFixture fixture, Soap handler, OperationalContext? actor = null,
-        IInterceptor[]? interceptors = null)
+        IInterceptor[]? interceptors = null, SriTransportLog? transportLog = null)
     {
         var options = Options.Create(new SriOptions { AuthorizationTestUrl = "https://synthetic.invalid/authorization",
             ReceptionTestUrl = "https://synthetic.invalid/reception", ValidityTestUrl = "https://synthetic.invalid/validity" });
-        var client = new SriWebServiceClient(new HttpClient(handler, disposeHandler: false), options, NullLogger<SriWebServiceClient>.Instance);
+        var client = new SriWebServiceClient(new HttpClient(handler, disposeHandler: false), options,
+            transportLog is null ? NullLogger<SriWebServiceClient>.Instance : transportLog);
         return new(db.CreateDbContext(interceptors ?? []), fixture.Protection, client, options, new StaticOperationalContextAccessor(actor ?? fixture.Admin));
     }
 
@@ -393,6 +519,17 @@ public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db)
             if (BeforeReply is not null) await BeforeReply(operation, ct);
             if (Scenario == "validity-timeout" && operation == "validity") throw new HttpRequestException();
             XNamespace soap = "http://schemas.xmlsoap.org/soap/envelope/";
+            if (operation == "reception" && Scenario == "reset-after")
+                throw new HttpRequestException(HttpRequestError.ResponseEnded, "synthetic transport details");
+            if (operation == "reception" && Scenario is "http-500" or "http-500-fault")
+                return new(HttpStatusCode.InternalServerError)
+                {
+                    Content = new StringContent(Scenario == "http-500" ? "synthetic proxy details" : """
+                        <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault>
+                          <faultcode>s:Server</faultcode><faultstring>synthetic remote details</faultstring>
+                        </s:Fault></s:Body></s:Envelope>
+                        """)
+                };
             var body = operation switch
             {
                 "authorization" => Authorization(),

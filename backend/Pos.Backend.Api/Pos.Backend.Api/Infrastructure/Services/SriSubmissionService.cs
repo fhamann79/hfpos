@@ -72,7 +72,9 @@ public partial class SriSubmissionService : ISriSubmissionService
 
         try
         {
-            response = await _sriWebServiceClient.SubmitAsync(sale.SriSignedXml!, sriContext.Environment, ct);
+            response = _sriWebServiceClient is SriWebServiceClient client
+                ? await client.SubmitAsync(sale.SriSignedXml!, sriContext.Environment, TransportMode(claim), ct)
+                : await _sriWebServiceClient.SubmitAsync(sale.SriSignedXml!, sriContext.Environment, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -135,7 +137,9 @@ public partial class SriSubmissionService : ISriSubmissionService
 
         try
         {
-            response = await _sriWebServiceClient.CheckAuthorizationAsync(sale.AccessKey!, sriContext.Environment, ct);
+            response = _sriWebServiceClient is SriWebServiceClient client
+                ? await client.CheckAuthorizationAsync(sale.AccessKey!, sriContext.Environment, TransportMode(claim), ct)
+                : await _sriWebServiceClient.CheckAuthorizationAsync(sale.AccessKey!, sriContext.Environment, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -149,6 +153,8 @@ public partial class SriSubmissionService : ISriSubmissionService
         await _coordinator.CompleteAsync(admission, (trackedSale, job) =>
         {
             ValidateSaleCanCheckAuthorization(trackedSale);
+            if (claim is not null)
+                ElectronicIssuingCoordinator.ValidateRecoveryIdentity(admission, trackedSale, job);
             postCommitError = ApplyAuthorizationResponse(trackedSale, job, admission, response, sriContext.Environment,
                 requireProvenResult: admission.RequiresRecoveryProof);
             return Task.CompletedTask;
@@ -157,16 +163,23 @@ public partial class SriSubmissionService : ISriSubmissionService
             ? "SRI_AUTHORIZATION_PENDING" : postCommitError;
     }
 
+    private static SriTransportMode TransportMode(ElectronicIssuingJob? claim)
+        => claim is null ? SriTransportMode.Direct : SriTransportMode.Delegated;
+
     private string? ApplyAuthorizationResponse(Sale trackedSale, ElectronicIssuingJob job,
         ElectronicIssuingCoordinator.Admission admission, SriAuthorizationResponse response, int environment,
         bool requireProvenResult = false, Guid? recoveryEvidenceId = null, DateTime? checkedAt = null)
     {
             var signal = FiscalRecoveryEvidence.ResponseSignal(response, includeProcessingState: requireProvenResult);
             var keyMatches = response.ConsultedAccessKey == trackedSale.AccessKey;
+            var isAutomatic = admission.DelegationId.HasValue;
             var positive = response.IsAuthorized && signal != FiscalRecoveryEvidence.SequenceConflict
+            && !(isAutomatic && signal == FiscalRecoveryEvidence.Processing)
             && ((!requireProvenResult && signal is null) || FiscalRecoveryEvidence.IsOriginalAuthorizationRecord(response, trackedSale));
             var rejected = response.IsRejected && signal is null
             && (!requireProvenResult || FiscalRecoveryEvidence.IsOriginalAuthorizationRecord(response, trackedSale));
+            // A terminal claim that we cannot safely apply requires an operator, not another automatic poll.
+            var contradictoryTerminal = isAutomatic && (response.IsAuthorized || response.IsRejected) && !positive && !rejected;
             var empty = keyMatches && response.HasExplicitEmptyResult && response.Messages.Count == 0
                 && signal is null && !response.IsAuthorized && !response.IsRejected;
             var now = checkedAt ?? DateTime.UtcNow;
@@ -213,12 +226,13 @@ public partial class SriSubmissionService : ISriSubmissionService
             }
             else
             {
-                if (trackedSale.DocumentStatus == SaleDocumentStatus.Rejected && signal != FiscalRecoveryEvidence.SequenceConflict)
+                if (trackedSale.DocumentStatus == SaleDocumentStatus.Rejected
+                    && !contradictoryTerminal && signal != FiscalRecoveryEvidence.SequenceConflict)
                     trackedSale.DocumentStatus = SaleDocumentStatus.PendingAuthorization;
                 trackedSale.SriLastSubmissionError = response.ErrorSummary ?? "Autorización pendiente en SRI.";
                 attempt.ErrorCode = signal ?? (requireProvenResult
                     ? empty ? FiscalRecoveryEvidence.NoRecords
-                        : keyMatches && (response.IsAuthorized || response.IsRejected) ? FiscalRecoveryEvidence.AuthorizationUnverified
+                        : contradictoryTerminal || keyMatches && (response.IsAuthorized || response.IsRejected) ? FiscalRecoveryEvidence.AuthorizationUnverified
                         : FiscalRecoveryEvidence.Inconclusive
                     : "SRI_AUTHORIZATION_PENDING");
                 attempt.ErrorMessage ??= trackedSale.SriLastSubmissionError;
@@ -226,15 +240,15 @@ public partial class SriSubmissionService : ISriSubmissionService
             }
 
             _context.SriSubmissionAttempts.Add(attempt);
+            job.SafeError = postCommitError;
             ElectronicIssuingCoordinator.Schedule(job,
                 positive ? ElectronicIssuingJobState.Authorized : rejected
-                    ? ElectronicIssuingJobState.Rejected : signal == FiscalRecoveryEvidence.SequenceConflict
+                    ? ElectronicIssuingJobState.Rejected : contradictoryTerminal || signal == FiscalRecoveryEvidence.SequenceConflict
                         ? ElectronicIssuingJobState.ManualAttention : ElectronicIssuingJobState.WaitingAuthorization,
                 positive || rejected ? ElectronicIssuingPhase.Completed
                     : job.ReceptionStartedAt.HasValue && trackedSale.SriSubmittedAt is null
                         && signal is not (FiscalRecoveryEvidence.Processing or FiscalRecoveryEvidence.Reconcile)
                         ? ElectronicIssuingPhase.UnknownReception : ElectronicIssuingPhase.AwaitingAuthorization);
-            job.SafeError = postCommitError;
             return postCommitError;
     }
 

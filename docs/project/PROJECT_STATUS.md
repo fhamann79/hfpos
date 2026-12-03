@@ -2,7 +2,13 @@
 
 ## Código y publicación
 
-**Directo en Git/GitHub:** main remoto y base documental
+**Base de #185:** main remoto en [`3279c37a`](https://github.com/fhamann79/hfpos/commit/3279c37a876f48c0d401ef59823e77624507383d),
+documentación #186 integrada por [#187](https://github.com/fhamann79/hfpos/pull/187).
+[CI](https://github.com/fhamann79/hfpos/actions/runs/47210830869) y
+[Containers and recovery](https://github.com/fhamann79/hfpos/actions/runs/47210830550)
+SUCCESS para esa base, no para el trabajo de #185.
+
+**Base de publicación RC12:**
 [`7e9163f5a6dde6d2626898cf388bd4a6479c067c`](https://github.com/fhamann79/hfpos/commit/7e9163f5a6dde6d2626898cf388bd4a6479c067c),
 integración [#184](https://github.com/fhamann79/hfpos/pull/184), cero PR
 abiertos en la consulta. [CI](https://github.com/fhamann79/hfpos/actions/runs/46152552786)
@@ -48,7 +54,9 @@ todas las operaciones fiscales o cada versión posterior.
   código al incidente #183. El comprobante de #185 quedó conciliado según
   el issue; [tres ciclos delegados posteriores](https://github.com/fhamann79/hfpos/issues/185#issuecomment-7321716006)
   y apertura del detalle no reprodujeron la interferencia. El issue sigue
-  abierto; no hay base para reenviar ni activar recuperación automática.
+  abierto; [se aprobó resiliencia acotada R3](FISCAL_RESILIENCE.md), no el
+  reenvío automático de recepción incierta. Pendientes publicación del PR,
+  revisión, CI y aceptación sintética pre-merge para #185.
 - Reconciliar señales de fiscal/caja/stock, respaldo/restauración y
   monitorización sin repetir evidencia válida por trámite. El [backlog](BACKLOG.md)
   distingue fricción, escalabilidad y riesgos sin decisión.

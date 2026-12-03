@@ -113,7 +113,8 @@ builder.Services.AddHttpClient<ISriWebServiceClient, SriWebServiceClient>((servi
 {
     var options = serviceProvider.GetRequiredService<IOptions<SriOptions>>().Value;
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-});
+}).RemoveAllLoggers()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 var operationalDashboardReadPermissions = new[]
 {

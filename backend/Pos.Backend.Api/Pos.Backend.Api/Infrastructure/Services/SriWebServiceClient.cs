@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
@@ -10,8 +11,15 @@ using Pos.Backend.Api.Core.Services;
 
 namespace Pos.Backend.Api.Infrastructure.Services;
 
+internal enum SriTransportMode { Direct, Delegated, Extraordinary }
+
 public class SriWebServiceClient : ISriWebServiceClient
 {
+    private enum Operation { Reception, Authorization, Validity }
+    private enum Phase { Preparation, Exchange, Response }
+    private enum Failure { Response, HttpStatus, Transport, Timeout, Cancellation, InvalidResponse, Local }
+    private enum SoapFault { None, Client, Server, VersionMismatch, MustUnderstand, Other }
+
     private const string ReceptionNamespace = "http://ec.gob.sri.ws.recepcion";
     private const string AuthorizationNamespace = "http://ec.gob.sri.ws.autorizacion";
     private const string ValidityNamespace = "http://ec.gob.sri.ws.consultas";
@@ -30,99 +38,53 @@ public class SriWebServiceClient : ISriWebServiceClient
         _logger = logger;
     }
 
-    public async Task<SriReceptionResponse> SubmitAsync(
+    public Task<SriReceptionResponse> SubmitAsync(
         string signedXml,
         int environment,
         CancellationToken cancellationToken = default)
-    {
-        var endpoint = ResolveReceptionEndpoint(environment);
-        var xmlBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(signedXml));
-        var envelope = BuildReceptionEnvelope(xmlBase64);
+        => SubmitAsync(signedXml, environment, SriTransportMode.Direct, cancellationToken);
 
-        try
-        {
-            var rawResponse = await PostSoapAsync(endpoint, envelope, cancellationToken);
-            return ParseReceptionResponse(rawResponse);
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (TaskCanceledException ex)
-        {
-            _logger.LogWarning(ex, "SRI reception request timed out. Environment {Environment}", environment);
-            throw new InvalidOperationException("SRI_RECEPTION_COMMUNICATION_FAILED", ex);
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogWarning(ex, "SRI reception HTTP request failed. Environment {Environment}", environment);
-            throw new InvalidOperationException("SRI_RECEPTION_COMMUNICATION_FAILED", ex);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "SRI reception response processing failed. Environment {Environment}", environment);
-            throw new InvalidOperationException("SRI_RECEPTION_COMMUNICATION_FAILED", ex);
-        }
-    }
+    internal Task<SriReceptionResponse> SubmitAsync(string signedXml, int environment, SriTransportMode mode, CancellationToken ct)
+        => ExecuteAsync(Operation.Reception, mode, environment,
+            () => (ResolveReceptionEndpoint(environment), BuildReceptionEnvelope(Convert.ToBase64String(Encoding.UTF8.GetBytes(signedXml)))),
+            ParseReceptionResponse, "SRI_RECEPTION_COMMUNICATION_FAILED", ct);
 
-    public async Task<SriAuthorizationResponse> CheckAuthorizationAsync(
+    public Task<SriAuthorizationResponse> CheckAuthorizationAsync(
         string accessKey,
         int environment,
         CancellationToken cancellationToken = default)
-    {
-        var endpoint = ResolveAuthorizationEndpoint(environment);
-        var envelope = BuildAuthorizationEnvelope(accessKey);
+        => CheckAuthorizationAsync(accessKey, environment, SriTransportMode.Direct, cancellationToken);
 
-        try
-        {
-            var rawResponse = await PostSoapAsync(endpoint, envelope, cancellationToken);
-            return ParseAuthorizationResponse(rawResponse);
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (TaskCanceledException ex)
-        {
-            _logger.LogWarning(ex, "SRI authorization request timed out. Environment {Environment}", environment);
-            throw new InvalidOperationException("SRI_AUTHORIZATION_COMMUNICATION_FAILED", ex);
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogWarning(ex, "SRI authorization HTTP request failed. Environment {Environment}", environment);
-            throw new InvalidOperationException("SRI_AUTHORIZATION_COMMUNICATION_FAILED", ex);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "SRI authorization response processing failed. Environment {Environment}", environment);
-            throw new InvalidOperationException("SRI_AUTHORIZATION_COMMUNICATION_FAILED", ex);
-        }
-    }
+    internal Task<SriAuthorizationResponse> CheckAuthorizationAsync(string accessKey, int environment, SriTransportMode mode, CancellationToken ct)
+        => ExecuteAsync(Operation.Authorization, mode, environment,
+            () => (ResolveAuthorizationEndpoint(environment), BuildAuthorizationEnvelope(accessKey)),
+            ParseAuthorizationResponse, "SRI_AUTHORIZATION_COMMUNICATION_FAILED", ct);
 
-    public async Task<SriValidityResponse> CheckValidityAsync(string accessKey, int environment, CancellationToken cancellationToken = default)
+    public Task<SriValidityResponse> CheckValidityAsync(string accessKey, int environment, CancellationToken cancellationToken = default)
+        => CheckValidityAsync(accessKey, environment, SriTransportMode.Direct, cancellationToken);
+
+    internal Task<SriValidityResponse> CheckValidityAsync(string accessKey, int environment, SriTransportMode mode, CancellationToken ct)
+        => ExecuteAsync(Operation.Validity, mode, environment,
+            () => (ResolveValidityEndpoint(environment), BuildValidityEnvelope(accessKey)),
+            raw => ParseValidityResponse(raw, accessKey), "SRI_VALIDITY_COMMUNICATION_FAILED", ct);
+
+    private string ResolveValidityEndpoint(int environment)
     {
         ValidateEnvironment(environment);
         var endpoint = environment == 2 ? _options.ValidityProductionUrl : _options.ValidityTestUrl;
         if (string.IsNullOrWhiteSpace(endpoint))
             throw new InvalidOperationException("SRI_VALIDITY_ENDPOINT_NOT_CONFIGURED");
-        var envelope = $"""
+        return endpoint.Trim();
+    }
+
+    private static string BuildValidityEnvelope(string accessKey)
+        => $"""
             <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ec="{ValidityNamespace}">
               <soapenv:Body><ec:consultarEstadoAutorizacionComprobante>
                 <claveAcceso>{SecurityElementEscape(accessKey)}</claveAcceso>
               </ec:consultarEstadoAutorizacionComprobante></soapenv:Body>
             </soapenv:Envelope>
             """;
-        try
-        {
-            return ParseValidityResponse(await PostSoapAsync(endpoint.Trim(), envelope, cancellationToken), accessKey);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
-        {
-            // Do not include the key, response payload or transport exception in logs.
-            _logger.LogWarning("SRI validity request failed. Environment {Environment}", environment);
-            throw new InvalidOperationException("SRI_VALIDITY_COMMUNICATION_FAILED", ex);
-        }
-    }
 
     private string ResolveReceptionEndpoint(int environment)
     {
@@ -161,28 +123,99 @@ public class SriWebServiceClient : ISriWebServiceClient
             throw new InvalidOperationException("SRI_PRODUCTION_SUBMISSION_DISABLED");
     }
 
-    private async Task<string> PostSoapAsync(
-        string endpoint,
-        string envelope,
-        CancellationToken cancellationToken)
+    private async Task<T> ExecuteAsync<T>(Operation operation, SriTransportMode mode, int environment,
+        Func<(string Endpoint, string Envelope)> prepare, Func<string, T> parse, string communicationError, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        request.Content = new StringContent(envelope, Encoding.UTF8, "text/xml");
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("text/xml")
+        var started = Stopwatch.GetTimestamp();
+        var phase = Phase.Preparation;
+        var fault = SoapFault.None;
+        int? status = null;
+        Failure? failure = null;
+        HttpRequestError? transportError = null;
+        try
         {
-            CharSet = "utf-8"
-        };
-        request.Headers.TryAddWithoutValidation("SOAPAction", "\"\"");
-
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
-        var rawResponse = await response.Content.ReadAsStringAsync(cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HttpRequestException($"SRI SOAP HTTP status {(int)response.StatusCode}");
+            var (endpoint, envelope) = prepare();
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            request.Content = new StringContent(envelope, Encoding.UTF8, "text/xml");
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("text/xml") { CharSet = "utf-8" };
+            request.Headers.TryAddWithoutValidation("SOAPAction", "\"\"");
+            ct.ThrowIfCancellationRequested();
+            phase = Phase.Exchange;
+            using var response = await _httpClient.SendAsync(request, ct);
+            status = (int)response.StatusCode;
+            phase = Phase.Response;
+            var raw = await response.Content.ReadAsStringAsync(ct);
+            fault = ClassifySoapFault(raw);
+            if (!response.IsSuccessStatusCode || fault != SoapFault.None)
+            {
+                failure = response.IsSuccessStatusCode ? Failure.Response : Failure.HttpStatus;
+                throw new InvalidOperationException(communicationError);
+            }
+            return parse(raw);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            failure = Failure.Cancellation;
+            throw new OperationCanceledException(ct);
+        }
+        catch (InvalidOperationException ex) when (phase == Phase.Preparation
+            && ex.Message is "SRI_RECEPTION_ENDPOINT_NOT_CONFIGURED" or "SRI_AUTHORIZATION_ENDPOINT_NOT_CONFIGURED"
+                or "SRI_VALIDITY_ENDPOINT_NOT_CONFIGURED" or "INVALID_SRI_ENVIRONMENT" or "SRI_PRODUCTION_SUBMISSION_DISABLED")
+        {
+            failure = Failure.Local;
+            throw;
+        }
+        catch (Exception ex)
+        {
+            failure ??= ex switch
+            {
+                OperationCanceledException { InnerException: TimeoutException } => Failure.Timeout,
+                OperationCanceledException => Failure.Cancellation,
+                HttpRequestException => Failure.Transport,
+                XmlException => Failure.InvalidResponse,
+                _ => phase == Phase.Preparation ? Failure.Local : Failure.Response
+            };
+            if (ex is HttpRequestException http)
+            {
+                transportError = http.HttpRequestError;
+                status ??= (int?)http.StatusCode;
+            }
+            // Callers and diagnostics get no exception payload, endpoint, SOAP, or document identity.
+            throw new InvalidOperationException(communicationError);
+        }
+        finally
+        {
+            _logger.Log(failure.HasValue ? LogLevel.Warning : LogLevel.Information,
+                "SRI SOAP {Operation} {Mode} {Phase} environment {Environment} in {DurationMs}ms HTTP {HttpStatus} failure {Failure} fault {SoapFault} transport {TransportError}",
+                operation, mode, phase, environment is 1 or 2 ? environment : (int?)null,
+                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, status, failure, fault, transportError);
+        }
+    }
 
-        return rawResponse;
+    private static SoapFault ClassifySoapFault(string raw)
+    {
+        const string soap11 = "http://schemas.xmlsoap.org/soap/envelope/";
+        const string soap12 = "http://www.w3.org/2003/05/soap-envelope";
+        XElement? root;
+        try { root = XDocument.Parse(raw).Root; }
+        catch (XmlException) { return SoapFault.None; }
+        var ns = root?.Name.Namespace;
+        if (ns is null || ns.NamespaceName is not (soap11 or soap12) || root!.Name != ns + "Envelope")
+            return SoapFault.None;
+        var fault = root.Elements(ns + "Body").SelectMany(body => body.Elements(ns + "Fault")).FirstOrDefault();
+        if (fault is null) return SoapFault.None;
+        var node = ns.NamespaceName == soap11 ? fault.Element("faultcode") : fault.Element(ns + "Code")?.Element(ns + "Value");
+        var qname = node?.Value.Trim().Split(':');
+        if (qname is not [var prefix, var code] || prefix.Length == 0 || node!.GetNamespaceOfPrefix(prefix) != ns)
+            return SoapFault.Other;
+        return (ns.NamespaceName, code) switch
+        {
+            (soap11, "Client") or (soap12, "Sender") => SoapFault.Client,
+            (soap11, "Server") or (soap12, "Receiver") => SoapFault.Server,
+            (_, "VersionMismatch") => SoapFault.VersionMismatch,
+            (_, "MustUnderstand") => SoapFault.MustUnderstand,
+            _ => SoapFault.Other
+        };
     }
 
     private static string BuildReceptionEnvelope(string xmlBase64)
