@@ -4,8 +4,9 @@ Alcance aprobado en [#185](https://github.com/fhamann79/hfpos/issues/185#issueco
 base `3279c37a876f48c0d401ef59823e77624507383d`. Implementación integrada por
 [#188](https://github.com/fhamann79/hfpos/pull/188) en
 [`0592510`](https://github.com/fhamann79/hfpos/commit/0592510b7fa996e7f96d9054d412096e3171cb7e).
-No se publicó ni desplegó; #185 sigue abierto por el HTTP 500 de RC12 cuyo
-origen no se pudo atribuir al SRI final ni a un intermediario.
+El backend se [desplegó con RC13](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7415185457),
+sin migraciones. #185 sigue abierto por el HTTP 500 de RC12 cuyo origen no se
+pudo atribuir al SRI final ni a un intermediario.
 Se conserva la [recuperación extraordinaria manual](../testing/fiscal-reception-recovery.md).
 
 ## Evidencia, acción y STOP
