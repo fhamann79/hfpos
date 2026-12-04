@@ -1,13 +1,14 @@
 # Backlog operativo
 
-Corte: 3 dic 2026. Los issues y sus comentarios gobiernan cada tarea; este
+Corte: 4 dic 2026. Los issues y sus comentarios gobiernan cada tarea; este
 índice distingue prioridad operativa, alcance aprobado y propuestas. Un issue
 abierto con PR integrado no prueba una deuda técnica ni autoriza cerrarlo.
 Los [maestros](ROADMAP.md) se mantienen fuera de esta cola de trabajo.
 
 | Tema | Estado y dependencia | Prioridad o decisión |
 | --- | --- | --- |
-| [#185](https://github.com/fhamann79/hfpos/issues/185) recepción fiscal ordinaria | [Resiliencia segura R3](FISCAL_RESILIENCE.md) completada e integrada por [#188](https://github.com/fhamann79/hfpos/pull/188), con aceptación sintética. No publicada ni desplegada. | Abierto bajo #134 en observación: [HTTP 500 de RC12, origen no esclarecido](https://github.com/fhamann79/hfpos/issues/185#issuecomment-7319462256). Sin reenvío extraordinario automático ni nueva tarea funcional. |
+| [#185](https://github.com/fhamann79/hfpos/issues/185) recepción fiscal ordinaria | [Resiliencia segura R3](FISCAL_RESILIENCE.md) completada e integrada por [#188](https://github.com/fhamann79/hfpos/pull/188), con aceptación sintética; backend en producción con RC13. | Abierto bajo #134 en observación: [HTTP 500 de RC12, origen no esclarecido](https://github.com/fhamann79/hfpos/issues/185#issuecomment-7319462256). Sin reenvío extraordinario automático ni nueva tarea funcional. |
+| [#190](https://github.com/fhamann79/hfpos/issues/190) envío automático de factura autorizada por correo | Registrado en backlog, no implementado ni incluido en RC13. | No activado; requiere aprobación de alcance antes del desarrollo. |
 | [#186](https://github.com/fhamann79/hfpos/issues/186) continuidad | Cerrado, integrado por #187. | Mantenimiento documental separado de las decisiones y gates de #185. |
 | [#134: UX de recuperación](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7241185358) | Mostrar «Comprobante autorizado» si ya está conciliado, sin cambiar permisos, elegibilidad ni lógica. | Registrado, menor y no activado. |
 | [#134: generalizar despliegue supervisado](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7241185358) y [#158](https://github.com/fhamann79/hfpos/issues/158) | El lanzador versionado está fijado a RC11; generalización no entregada. #158 propone preflight multitenant global de solo lectura; controles de un corte no satisfacen criterios globales. | Pendientes, no equivalen a cambiar infraestructura ni a autorización R4; #158 cobra importancia al escalar tenants. |

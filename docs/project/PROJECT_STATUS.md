@@ -1,4 +1,4 @@
-# Estado verificable: 3 de diciembre de 2026
+# Estado verificable: 4 de diciembre de 2026
 
 ## Código y publicación
 
@@ -7,8 +7,12 @@ integrado en [`0592510`](https://github.com/fhamann79/hfpos/commit/0592510b7fa99
 [Validación humana reportada: 19/19 PASS](https://github.com/fhamann79/hfpos/pull/188#issuecomment-7394711114);
 [CI](https://github.com/fhamann79/hfpos/actions/runs/47221107835) y
 [Containers](https://github.com/fhamann79/hfpos/actions/runs/47221107823) del
-commit de integración. [Resiliencia fiscal](FISCAL_RESILIENCE.md) no publicada
-ni desplegada. La consolidación #186 se integró por [#187](https://github.com/fhamann79/hfpos/pull/187).
+commit de integración. [Resiliencia fiscal](FISCAL_RESILIENCE.md) incluida en
+RC13. La consolidación #186 se integró por [#187](https://github.com/fhamann79/hfpos/pull/187).
+
+**Base de publicación RC13:** [`529454e`](https://github.com/fhamann79/hfpos/commit/529454ecc4110fe461dd77f4b761c369bb86bcc1).
+El [workflow](https://github.com/fhamann79/hfpos/actions/runs/47353483436) publicó
+los tres componentes. [Digests, revisión, SBOM y procedencia comprobados](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7414346158).
 
 **Base de publicación RC12:**
 [`7e9163f5a6dde6d2626898cf388bd4a6479c067c`](https://github.com/fhamann79/hfpos/commit/7e9163f5a6dde6d2626898cf388bd4a6479c067c),
@@ -22,7 +26,15 @@ exitosa, con [digests por componente y verificación OCI/SBOM/provenance](https:
 
 ## Producción y aceptación reportadas
 
-Última versión productiva acreditada por el registro operativo: **RC12**.
+**Producción verificada: backend RC13 y web RC12.** El
+[acta del 4 dic](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7415185457)
+registra respaldo coherente cifrado verificado fuera del VPS, EF 65 sin
+migraciones, preservación de PostgreSQL, keyring, TLS y configuración fiscal,
+y reapertura supervisada con HTTPS 200 por IPv4 e IPv6. No se probó mediante
+emisión ni se contactó al SRI de prueba. La actualización no acredita una causa
+raíz para el HTTP 500 de RC12.
+
+**Antecedente: RC12.**
 El [acta supervisada del 28 nov](https://github.com/fhamann79/hfpos/issues/183#issuecomment-7241064245)
 registra backend/web fijados por digest, respaldo coherente verificado,
 una única ejecución de `20261127230320_AddExtraordinaryInvoiceReception`
