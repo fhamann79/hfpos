@@ -382,6 +382,7 @@
 
   <app-sale-invoice-email-dialog
     [visible]="invoiceEmailVisible()"
+    [confirmResend]="invoiceEmailConfirmResend()"
     [sale]="invoiceEmailSale()"
     [loading]="invoiceEmailSending()"
     (visibleChange)="onInvoiceEmailVisibleChange($event)"

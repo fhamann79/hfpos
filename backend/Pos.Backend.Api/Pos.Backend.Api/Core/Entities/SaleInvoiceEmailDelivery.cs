@@ -31,8 +31,18 @@ public class SaleInvoiceEmailDelivery
 
     public DateTime CreatedAt { get; set; }
 
-    public int CreatedByUserId { get; set; }
-    public User CreatedByUser { get; set; } = null!;
+    public int? CreatedByUserId { get; set; }
+    public User? CreatedByUser { get; set; }
+
+    public Guid? ManualRequestId { get; set; }
+
+    public Guid? AutomaticPolicyRevision { get; set; }
+    public int? AuthorizationAttemptId { get; set; }
+    public SriSubmissionAttempt? AuthorizationAttempt { get; set; }
+
+    public int AttemptCount { get; set; }
+    public DateTime? NextAttemptAt { get; set; }
+    public DateTime? SendExpiresAt { get; set; }
 
     public string? DocumentNumberSnapshot { get; set; }
 

@@ -92,7 +92,7 @@
       ></p-button>
       <p-button
         type="submit"
-        label="Enviar email"
+        [label]="confirmResend ? 'Confirmar reenvío' : 'Enviar email'"
         icon="pi pi-send"
         [loading]="loading"
       ></p-button>

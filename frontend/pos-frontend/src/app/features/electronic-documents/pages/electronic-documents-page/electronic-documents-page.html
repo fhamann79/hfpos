@@ -415,14 +415,25 @@
     <ng-template pTemplate="header"><tr><th>Fecha</th><th>Destinatario</th><th>Copia</th><th>Asunto</th><th>Estado</th><th>Error</th></tr></ng-template>
     <ng-template pTemplate="body" let-delivery><tr>
       <td>{{ formatDateTime(delivery.sentAt || delivery.createdAt) }}</td>
-      <td>{{ delivery.toEmail }}</td>
+      <td>{{ delivery.toEmail || '-' }}</td>
       <td>{{ delivery.ccEmail || '-' }}</td>
       <td class="wrap-cell">{{ delivery.subject }}</td>
-      <td><p-tag [value]="deliveryStatusLabel(delivery)" [severity]="deliveryStatusSeverity(delivery)"></p-tag></td>
-      <td class="wrap-cell">{{ delivery.errorMessage || delivery.errorCode || '-' }}</td>
+      <td>
+        <p-tag [value]="deliveryStatusLabel(delivery)" [severity]="deliveryStatusSeverity(delivery)"></p-tag>
+        @if (delivery.saleId != null) {
+          <div><small>{{ delivery.isAutomatic ? 'Automático' : 'Manual' }}</small></div>
+        }
+      </td>
+      <td class="wrap-cell">{{ deliveryDetail(delivery) }}</td>
     </tr></ng-template>
     <ng-template pTemplate="emptymessage"><tr><td colspan="6" class="empty-state">No existen envíos registrados.</td></tr></ng-template>
   </p-table>
+  <ng-template pTemplate="footer">
+    @if (selectedDocument(); as document) {
+      <p-button label="Refrescar" icon="pi pi-refresh" severity="secondary" [outlined]="true"
+        [loading]="deliveriesLoading()" (onClick)="openDeliveries(document)" />
+    }
+  </ng-template>
 </p-dialog>
 
 <p-dialog
@@ -445,7 +456,8 @@
   <ng-template pTemplate="footer">
     <button pButton type="button" label="Cancelar" severity="secondary" [text]="true" [disabled]="emailSending()" (click)="emailVisible.set(false)"></button>
     @if (selectedDocument(); as document) {
-      <button pButton type="button" icon="pi pi-send" label="Enviar" [loading]="emailSending()" (click)="sendEmail(document)"></button>
+      <button pButton type="button" icon="pi pi-send" [label]="emailConfirmResend() ? 'Confirmar reenvío' : 'Enviar'"
+        [loading]="emailSending()" (click)="sendEmail(document)"></button>
     }
   </ng-template>
 </p-dialog>

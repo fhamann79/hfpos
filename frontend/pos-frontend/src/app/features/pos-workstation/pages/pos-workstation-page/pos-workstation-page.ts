@@ -53,6 +53,7 @@ import {
   SaleInvoiceEmailDelivery,
   SendCreditNoteEmailRequest,
   SendSaleInvoiceEmailRequest,
+  invoiceEmailIssueLabel,
 } from '../../models/sale-invoice-email.model';
 import { Sale } from '../../models/sale.model';
 import { SaleListItem } from '../../models/sale-list-item.model';
@@ -274,6 +275,7 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
   readonly sriRidePdfDownloadingSaleId = signal<number | null>(null);
   readonly invoiceEmailVisible = signal(false);
   readonly invoiceEmailSale = signal<Sale | null>(null);
+  readonly invoiceEmailConfirmResend = signal(false);
   readonly invoiceEmailSending = signal(false);
   readonly invoiceEmailDeliveriesVisible = signal(false);
   readonly invoiceEmailDeliveriesLoading = signal(false);
@@ -2780,6 +2782,7 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
     }
 
     this.invoiceEmailSale.set(sale);
+    this.invoiceEmailConfirmResend.set(false);
     this.invoiceEmailVisible.set(true);
   }
 
@@ -2813,11 +2816,13 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
         this.reloadInvoiceEmailDeliveriesIfOpen(sale.id);
         this.messageService.add({
           severity: 'success',
-          summary: 'Factura enviada',
-          detail: 'Factura enviada por email correctamente.',
+          summary: 'Factura aceptada por SMTP',
         });
       },
       error: (error: HttpErrorResponse) => {
+        if (readErrorCode(error) === 'SALE_INVOICE_EMAIL_CONFIRM_RESEND') {
+          this.invoiceEmailConfirmResend.set(true);
+        }
         this.messageService.add({
           severity: 'error',
           summary: 'No se pudo enviar la factura por email',
@@ -3723,6 +3728,8 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
   }
 
   private resolveInvoiceEmailError(error: HttpErrorResponse): string {
+    const issue = invoiceEmailIssueLabel(readErrorCode(error));
+    if (issue) return issue;
     switch (readErrorCode(error)) {
       case 'COMPANY_EMAIL_DISABLED':
         return 'Habilita el envio de correos en Configuracion Fiscal.';

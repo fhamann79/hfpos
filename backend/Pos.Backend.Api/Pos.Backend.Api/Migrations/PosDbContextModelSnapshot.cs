@@ -393,6 +393,9 @@ namespace Pos.Backend.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<Guid?>("AutomaticInvoiceEmailRevision")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("integer");
 
@@ -3086,9 +3089,18 @@ namespace Pos.Backend.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AuthorizationAttemptId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("AuthorizationNumberSnapshot")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("AutomaticPolicyRevision")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("CcEmail")
                         .HasMaxLength(320)
@@ -3100,7 +3112,7 @@ namespace Pos.Backend.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("CreatedByUserId")
+                    b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
 
                     b.Property<int?>("CreditNoteId")
@@ -3124,8 +3136,17 @@ namespace Pos.Backend.Api.Migrations
                     b.Property<int>("EstablishmentId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("ManualRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("SaleId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SendExpiresAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("SentAt")
                         .HasColumnType("timestamp with time zone");
@@ -3147,6 +3168,8 @@ namespace Pos.Backend.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AuthorizationAttemptId");
+
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("EmissionPointId");
@@ -3158,6 +3181,24 @@ namespace Pos.Backend.Api.Migrations
                     b.HasIndex("CreditNoteId", "CreatedAt");
 
                     b.HasIndex("SaleId", "CreatedAt");
+
+                    b.HasIndex(new[] { "SaleId", "CreatedByUserId", "ManualRequestId" }, "IX_InvoiceEmail_ManualRequest")
+                        .IsUnique()
+                        .HasFilter("\"ManualRequestId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "SaleId" }, "IX_InvoiceEmail_OneAutomatic")
+                        .IsUnique()
+                        .HasFilter("\"AuthorizationAttemptId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "SaleId" }, "IX_InvoiceEmail_OneSending")
+                        .IsUnique()
+                        .HasFilter("\"SaleId\" IS NOT NULL AND \"Status\" = 'Sending'");
+
+                    b.HasIndex(new[] { "NextAttemptAt", "Id" }, "IX_InvoiceEmail_Queued")
+                        .HasFilter("\"Status\" = 'Queued' AND \"AuthorizationAttemptId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "SendExpiresAt", "Id" }, "IX_InvoiceEmail_Sending")
+                        .HasFilter("\"Status\" = 'Sending' AND \"SaleId\" IS NOT NULL");
 
                     b.ToTable("SaleInvoiceEmailDeliveries", t =>
                         {
@@ -4573,6 +4614,11 @@ namespace Pos.Backend.Api.Migrations
 
             modelBuilder.Entity("Pos.Backend.Api.Core.Entities.SaleInvoiceEmailDelivery", b =>
                 {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.SriSubmissionAttempt", "AuthorizationAttempt")
+                        .WithMany()
+                        .HasForeignKey("AuthorizationAttemptId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Pos.Backend.Api.Core.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
@@ -4582,8 +4628,7 @@ namespace Pos.Backend.Api.Migrations
                     b.HasOne("Pos.Backend.Api.Core.Entities.User", "CreatedByUser")
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Pos.Backend.Api.Core.Entities.CreditNote", "CreditNote")
                         .WithMany("EmailDeliveries")
@@ -4606,6 +4651,8 @@ namespace Pos.Backend.Api.Migrations
                         .WithMany("InvoiceEmailDeliveries")
                         .HasForeignKey("SaleId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AuthorizationAttempt");
 
                     b.Navigation("Company");
 

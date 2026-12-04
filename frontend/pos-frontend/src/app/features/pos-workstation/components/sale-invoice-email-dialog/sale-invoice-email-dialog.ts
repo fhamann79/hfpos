@@ -22,6 +22,7 @@ export class SaleInvoiceEmailDialog implements OnChanges {
   @Input() sale: Sale | null = null;
   @Input() creditNote: CreditNote | null = null;
   @Input() loading = false;
+  @Input() confirmResend = false;
 
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() sendEmail = new EventEmitter<SendSaleInvoiceEmailRequest>();
@@ -31,6 +32,7 @@ export class SaleInvoiceEmailDialog implements OnChanges {
   subject = '';
   message = '';
   submitted = false;
+  private requestId?: string;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (
@@ -73,6 +75,7 @@ export class SaleInvoiceEmailDialog implements OnChanges {
   }
 
   submit(): void {
+    if (this.loading) return;
     this.submitted = true;
 
     if (!this.isValidEmail(this.toEmail) || (this.ccEmail.trim() && !this.isValidEmail(this.ccEmail))) {
@@ -80,6 +83,7 @@ export class SaleInvoiceEmailDialog implements OnChanges {
     }
 
     this.sendEmail.emit({
+      ...(!this.isCreditNote ? { requestId: this.requestId, confirmResend: this.confirmResend } : {}),
       toEmail: this.toEmail.trim(),
       ccEmail: this.normalizeOptional(this.ccEmail),
       subject: this.normalizeOptional(this.subject),
@@ -104,6 +108,7 @@ export class SaleInvoiceEmailDialog implements OnChanges {
   }
 
   private reset(): void {
+    this.requestId = this.isCreditNote ? undefined : crypto.randomUUID();
     this.toEmail = this.defaultRecipientEmail;
     this.ccEmail = '';
     this.subject = '';

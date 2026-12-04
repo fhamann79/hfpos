@@ -8,6 +8,7 @@ import { TagModule } from 'primeng/tag';
 import { CreditNote } from '../../../credit-notes/models/credit-note.model';
 import {
   SaleInvoiceEmailDelivery,
+  saleInvoiceEmailDeliveryDetail,
   saleInvoiceEmailDeliveryStatusLabel,
   saleInvoiceEmailDeliveryStatusSeverity,
 } from '../../models/sale-invoice-email.model';
@@ -54,7 +55,7 @@ export class SaleInvoiceEmailDeliveriesDialog {
   }
 
   statusLabel(delivery: SaleInvoiceEmailDelivery): string {
-    return saleInvoiceEmailDeliveryStatusLabel(delivery.status);
+    return saleInvoiceEmailDeliveryStatusLabel(delivery.status, delivery.creditNoteId == null);
   }
 
   statusSeverity(delivery: SaleInvoiceEmailDelivery) {
@@ -70,11 +71,7 @@ export class SaleInvoiceEmailDeliveriesDialog {
   }
 
   errorDetail(delivery: SaleInvoiceEmailDelivery): string {
-    if (delivery.errorCode && delivery.errorMessage) {
-      return `${delivery.errorCode}: ${delivery.errorMessage}`;
-    }
-
-    return delivery.errorMessage || delivery.errorCode || '-';
+    return saleInvoiceEmailDeliveryDetail(delivery);
   }
 
   private formatTechnicalInstant(value: string | null | undefined): string {
