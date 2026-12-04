@@ -1,90 +1,44 @@
-using System.Net;
-using System.Net.Sockets;
-using Pos.Backend.Api.Core.Entities;
 using Pos.Backend.Api.Core.Models;
 using Pos.Backend.Api.Infrastructure.Services;
+using Pos.Backend.Api.Tests.Infrastructure;
 
 namespace Pos.Backend.Api.Tests.Unit;
 
 public sealed class InvoiceSmtpTransportTests
 {
     [Theory]
-    [InlineData("250 accepted", null)]
-    [InlineData("452 synthetic quota", true)]
-    [InlineData("550 synthetic rejection", false)]
-    [InlineData(null, null)]
-    public async Task Only_explicit_smtp_data_outcome_controls_retry_not_quit(string? response, bool? retryable)
+    [InlineData("250 accepted", null, "250 OK", null)]
+    [InlineData("452 synthetic quota", null, "250 OK", true)]
+    [InlineData("550 synthetic rejection", null, "250 OK", false)]
+    [InlineData(null, null, "250 OK", null)]
+    [InlineData(null, "451 synthetic DATA rejection", "250 OK", true)]
+    [InlineData(null, "251 unexpected DATA reply", "451 cleanup failed", null)]
+    public async Task Only_explicit_smtp_data_outcome_controls_retry_not_cleanup(
+        string? finalReply, string? dataRejection, string resetReply, bool? retryable)
     {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var server = ServeAsync(listener, response, deadline.Token);
-        var sending = new SmtpEmailSenderService().SendInvoiceAsync(new CompanyEmailSettings
-        {
-            SmtpHost = IPAddress.Loopback.ToString(), SmtpPort = ((IPEndPoint)listener.LocalEndpoint).Port,
-            FromEmail = "sender@example.test", EncryptionMode = "None"
-        }, string.Empty, new OutboundEmailMessage
+        var smtp = new SyntheticInvoiceSmtp();
+        Task Send() => smtp.SendAsync(new OutboundEmailMessage
         {
             To = "receiver@example.test", Subject = "Synthetic invoice", TextBody = "Synthetic body", HtmlBody = "<p>Synthetic body</p>"
-        }, deadline.Token);
-        try
-        {
-            if (retryable.HasValue)
-            {
-                var rejected = await Assert.ThrowsAsync<InvoiceSmtpRejection>(() => sending);
-                Assert.Equal(retryable.Value, rejected.IsRetryable);
-            }
-            else if (response is null)
-            {
-                var unknown = await Record.ExceptionAsync(() => sending);
-                Assert.NotNull(unknown);
-                Assert.IsNotType<InvoiceSmtpRejection>(unknown);
-            }
-            else
-            {
-                await sending;
-            }
-        }
-        finally { await server; }
-    }
+        }, finalReply, dataRejection, resetReply);
 
-    private static async Task ServeAsync(TcpListener listener, string? response, CancellationToken ct)
-    {
-        using var client = await listener.AcceptTcpClientAsync(ct);
-        await using var stream = client.GetStream();
-        using var reader = new StreamReader(stream);
-        await using var writer = new StreamWriter(stream) { NewLine = "\r\n", AutoFlush = true };
-        await writer.WriteLineAsync("220 local.example.test Ready");
-        var readingData = false;
-        while (await reader.ReadLineAsync(ct) is { } line)
+        if (retryable.HasValue)
         {
-            if (readingData)
-            {
-                if (line != ".")
-                    continue;
-                readingData = false;
-                if (response is null)
-                    return;
-                await writer.WriteLineAsync(response);
-                continue;
-            }
-
-            var command = line.Split(' ', 2)[0];
-            switch (command)
-            {
-                case "EHLO":
-                    await writer.WriteLineAsync("250 local.example.test");
-                    break;
-                case "DATA":
-                    readingData = true;
-                    await writer.WriteLineAsync("354 End with dot");
-                    break;
-                case "QUIT":
-                    return; // Drop the QUIT connection after accepted DATA.
-                default:
-                    await writer.WriteLineAsync("250 OK");
-                    break;
-            }
+            var rejected = await Assert.ThrowsAsync<InvoiceSmtpRejection>(Send);
+            Assert.Equal(retryable.Value, rejected.IsRetryable);
         }
+        else if (finalReply is null)
+        {
+            var unknown = await Record.ExceptionAsync(Send);
+            Assert.NotNull(unknown);
+            Assert.IsNotType<InvoiceSmtpRejection>(unknown);
+        }
+        else
+        {
+            await Send();
+        }
+        Assert.Equal(1, smtp.DataCommands);
+        Assert.Equal(dataRejection is null ? 1 : 0, smtp.CompletedBodies);
+        Assert.Equal(finalReply == "250 accepted" ? 1 : 0, smtp.Acknowledged);
     }
 }

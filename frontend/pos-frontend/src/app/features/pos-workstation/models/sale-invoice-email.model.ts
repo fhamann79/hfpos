@@ -9,6 +9,28 @@ export interface SendSaleInvoiceEmailRequest {
   message?: string | null;
 }
 
+export type InvoiceEmailAction = 'draft' | 'retry' | 'confirm' | 'blocked' | 'new';
+
+export function invoiceEmailActionAfterError(code: string): InvoiceEmailAction {
+  switch (code) {
+    case 'SALE_INVOICE_EMAIL_CONFIRM_RESEND': return 'confirm';
+    case 'SALE_INVOICE_EMAIL_UNCERTAIN':
+    case 'SALE_INVOICE_EMAIL_REQUEST_MISMATCH': return 'blocked';
+    case 'SALE_INVOICE_EMAIL_SEND_FAILED':
+    case 'COMPANY_EMAIL_INVALID_ADDRESS':
+    case 'SALE_INVOICE_EMAIL_OPERATION_FAILED': return 'new';
+    default: return 'retry';
+  }
+}
+
+export function invoiceEmailSubmitLabel(action: InvoiceEmailAction): string {
+  switch (action) {
+    case 'confirm': return 'Confirmar reenvío';
+    case 'retry': return 'Reintentar mismo envío';
+    default: return 'Enviar email';
+  }
+}
+
 export interface SendSaleInvoiceEmailResult {
   success: boolean;
   message: string;
@@ -97,7 +119,7 @@ export function invoiceEmailIssueLabel(code: string | null | undefined): string 
     case 'SALE_INVOICE_EMAIL_IDENTITY_CHANGED':
       return 'El documento o su contexto ya no coincide con el registro original.';
     case 'SALE_INVOICE_EMAIL_MANUAL_HANDLED':
-      return 'Omitido por un intento manual. Consulta su estado por separado.';
+      return 'Omitido por un intento manual. No confirma entrega al correo original.';
     case 'SALE_INVOICE_EMAIL_RETRY_SCHEDULED':
       return 'SMTP no aceptó el correo. Hay un reintento programado.';
     case 'SALE_INVOICE_EMAIL_SMTP_REJECTED':
@@ -111,6 +133,8 @@ export function invoiceEmailIssueLabel(code: string | null | undefined): string 
       return 'Hay un envío en curso. Consulta el historial antes de volver a intentar.';
     case 'SALE_INVOICE_EMAIL_CONFIRM_RESEND':
       return 'SMTP ya aceptó un envío de esta factura. Confirma para reenviar.';
+    case 'SALE_INVOICE_EMAIL_REQUEST_MISMATCH':
+      return 'La solicitud original tiene otros datos. Consulta el historial; no se realizó un nuevo envío.';
     case 'SRI_AUTHORIZED_XML_NOT_AVAILABLE':
       return 'El XML autorizado no está disponible o no coincide con la factura.';
     case 'SRI_RIDE_PDF_NOT_AVAILABLE':

@@ -73,9 +73,7 @@ public class SmtpEmailSenderService : IEmailSenderService
         {
             await client.SendAsync(mimeMessage, cancellationToken);
         }
-        catch (SmtpCommandException ex) when (classifyInvoiceFailure
-            && ex.ErrorCode is SmtpErrorCode.SenderNotAccepted or SmtpErrorCode.RecipientNotAccepted or SmtpErrorCode.MessageNotAccepted
-            && (int)ex.StatusCode is >= 400 and < 600)
+        catch (SmtpCommandException ex) when (classifyInvoiceFailure && IsExplicitSendRejection(ex))
         {
             throw new InvoiceSmtpRejection(Retryable: (int)ex.StatusCode < 500);
         }
@@ -92,6 +90,13 @@ public class SmtpEmailSenderService : IEmailSenderService
             // Dispose closes the connection even if graceful shutdown fails.
         }
     }
+
+    // Within MailKit 4.17 SendAsync, UnexpectedStatusCode is the reply to DATA before 354.
+    // The final DATA/BDAT reply uses MessageNotAccepted, and RSET does not replace the original exception.
+    private static bool IsExplicitSendRejection(SmtpCommandException ex)
+        => (int)ex.StatusCode is >= 400 and < 600
+            && ex.ErrorCode is SmtpErrorCode.SenderNotAccepted or SmtpErrorCode.RecipientNotAccepted
+                or SmtpErrorCode.MessageNotAccepted or SmtpErrorCode.UnexpectedStatusCode;
 
     private static MimeMessage BuildMessage(CompanyEmailSettings settings, OutboundEmailMessage message)
     {

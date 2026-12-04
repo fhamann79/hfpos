@@ -35,6 +35,7 @@ public class SaleInvoiceEmailDelivery
     public User? CreatedByUser { get; set; }
 
     public Guid? ManualRequestId { get; set; }
+    public byte[]? ManualPayloadHash { get; set; }
 
     public Guid? AutomaticPolicyRevision { get; set; }
     public int? AuthorizationAttemptId { get; set; }

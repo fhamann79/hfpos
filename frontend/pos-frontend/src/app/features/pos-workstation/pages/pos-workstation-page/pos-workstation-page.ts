@@ -53,6 +53,8 @@ import {
   SaleInvoiceEmailDelivery,
   SendCreditNoteEmailRequest,
   SendSaleInvoiceEmailRequest,
+  InvoiceEmailAction,
+  invoiceEmailActionAfterError,
   invoiceEmailIssueLabel,
 } from '../../models/sale-invoice-email.model';
 import { Sale } from '../../models/sale.model';
@@ -275,7 +277,8 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
   readonly sriRidePdfDownloadingSaleId = signal<number | null>(null);
   readonly invoiceEmailVisible = signal(false);
   readonly invoiceEmailSale = signal<Sale | null>(null);
-  readonly invoiceEmailConfirmResend = signal(false);
+  readonly invoiceEmailAction = signal<InvoiceEmailAction>('draft');
+  private invoiceEmailRequest?: SendSaleInvoiceEmailRequest;
   readonly invoiceEmailSending = signal(false);
   readonly invoiceEmailDeliveriesVisible = signal(false);
   readonly invoiceEmailDeliveriesLoading = signal(false);
@@ -2782,7 +2785,8 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
     }
 
     this.invoiceEmailSale.set(sale);
-    this.invoiceEmailConfirmResend.set(false);
+    this.invoiceEmailRequest = undefined;
+    this.invoiceEmailAction.set('draft');
     this.invoiceEmailVisible.set(true);
   }
 
@@ -2800,14 +2804,18 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
 
   sendInvoiceEmail(payload: SendSaleInvoiceEmailRequest): void {
     const sale = this.invoiceEmailSale();
+    const action = this.invoiceEmailAction();
 
-    if (!sale || this.invoiceEmailSending()) {
+    if (!sale || this.invoiceEmailSending() || action === 'blocked' || action === 'new') {
       return;
     }
 
+    this.invoiceEmailRequest ??= { ...payload, requestId: crypto.randomUUID() };
+    if (action === 'confirm') this.invoiceEmailRequest.confirmResend = true;
+    const request = { confirmResend: false, ...this.invoiceEmailRequest };
     this.invoiceEmailSending.set(true);
 
-    this.workstationService.sendSaleInvoiceEmail(sale.id, payload).pipe(
+    this.workstationService.sendSaleInvoiceEmail(sale.id, request).pipe(
       finalize(() => this.invoiceEmailSending.set(false))
     ).subscribe({
       next: () => {
@@ -2820,9 +2828,7 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
         });
       },
       error: (error: HttpErrorResponse) => {
-        if (readErrorCode(error) === 'SALE_INVOICE_EMAIL_CONFIRM_RESEND') {
-          this.invoiceEmailConfirmResend.set(true);
-        }
+        this.invoiceEmailAction.set(invoiceEmailActionAfterError(readErrorCode(error)));
         this.messageService.add({
           severity: 'error',
           summary: 'No se pudo enviar la factura por email',
@@ -2830,6 +2836,12 @@ export class PosWorkstationPage implements OnInit, OnDestroy {
         });
       },
     });
+  }
+
+  newInvoiceEmail(): void {
+    if (this.invoiceEmailAction() !== 'new') return;
+    this.invoiceEmailRequest = undefined;
+    this.invoiceEmailAction.set('draft');
   }
 
   openSaleDetail(saleId: number): void {

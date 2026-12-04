@@ -33,6 +33,8 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
     public async Task Smoke_opt_in_late_authorization_attachments_and_uncertainty()
     {
         var f = await SetupAsync();
+        var smtp = new SyntheticInvoiceSmtp();
+        _smtp.OnInvoice = (message, ct) => smtp.SendAsync(message, ct: ct);
         Assert.False(await SetPolicyAsync(f, null));
         var historical = await SellAsync(f);
         await AuthorizeAsync(f, historical);
@@ -71,10 +73,14 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
         Assert.Equal("application/pdf", attachments[1].ContentType);
         Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(attachments[1].Bytes[..5]));
         Assert.Equal("Succeeded", (await DeliveryAsync(eligible)).Status);
+        Assert.Equal(1, smtp.DataCommands);
+        Assert.Equal(1, smtp.CompletedBodies);
+        Assert.Equal(1, smtp.Acknowledged);
+        output.WriteLine("PASS: opt-in OFF did not backfill; late authorization: DATA=1, ACK=1, XML and RIDE verified.");
 
         var uncertain = await SellAsync(f);
         await AuthorizeAsync(f, uncertain);
-        _smtp.Result = _ => throw new IOException("Synthetic connection lost after DATA; do not expose this detail.");
+        _smtp.OnInvoice = (message, ct) => smtp.SendAsync(message, finalReply: null, ct: ct);
         var second = await DeliveryAsync(uncertain);
         await ProcessAsync(f, second.Id);
         await ProcessAsync(f, second.Id);
@@ -86,7 +92,10 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
         Assert.Equal("SALE_INVOICE_EMAIL_UNCERTAIN", view.ErrorCode);
         await ConflictAsync("SALE_INVOICE_EMAIL_UNCERTAIN", () => manual.SendAuthorizedInvoiceEmailAsync(uncertain.Id, Manual()));
         Assert.Equal(2, _smtp.Messages.Count);
-        output.WriteLine("PASS: default OFF/no backfill; late authorization captures one automatic job with matching XML and PDF; uncertainty blocks auto and manual.");
+        Assert.Equal(2, smtp.DataCommands);
+        Assert.Equal(2, smtp.CompletedBodies);
+        Assert.Equal(1, smtp.Acknowledged);
+        output.WriteLine("PASS: no final reply after second body; DATA still 2 and ACK still 1 after auto and manual recovery.");
     }
 
     [Fact]
@@ -102,6 +111,9 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
         _smtp.Result = async ct => { entered.Set(); await finish.WaitAsync(ct); };
 
         var request = Manual();
+        request.CcEmail = "copy@example.test";
+        request.Subject = "Synthetic subject";
+        request.Message = "Synthetic body";
         await using var db = database.CreateDbContext();
         var manual = Service(f, db, f.Admin);
         var command = manual.SendAuthorizedInvoiceEmailAsync(sale.Id, request);
@@ -118,7 +130,27 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
         var sent = await command;
         await using var replayDb = database.CreateDbContext();
         var replay = Service(f, replayDb, f.Admin);
-        Assert.Equal(sent.SentAt, (await replay.SendAuthorizedInvoiceEmailAsync(sale.Id, request)).SentAt);
+        var normalized = new SendSaleInvoiceEmailRequestDto
+        {
+            RequestId = request.RequestId, ToEmail = $" {request.ToEmail} ", CcEmail = $" {request.CcEmail} ",
+            Subject = $" {request.Subject} ", Message = $" {request.Message} "
+        };
+        var replayed = await replay.SendAuthorizedInvoiceEmailAsync(sale.Id, normalized);
+        Assert.Equal(sent.SentAt, replayed.SentAt);
+        Assert.Equal(AlternateEmail, replayed.ToEmail);
+        foreach (var mismatch in new[]
+        {
+            new SendSaleInvoiceEmailRequestDto { ToEmail = BuyerEmail, CcEmail = request.CcEmail, Subject = request.Subject, Message = request.Message },
+            new SendSaleInvoiceEmailRequestDto { ToEmail = request.ToEmail, Subject = request.Subject, Message = request.Message },
+            new SendSaleInvoiceEmailRequestDto { ToEmail = request.ToEmail, CcEmail = request.CcEmail, Message = request.Message },
+            new SendSaleInvoiceEmailRequestDto { ToEmail = request.ToEmail, CcEmail = request.CcEmail, Subject = request.Subject }
+        })
+        {
+            mismatch.RequestId = request.RequestId;
+            mismatch.ConfirmResend = true;
+            await ConflictAsync("SALE_INVOICE_EMAIL_REQUEST_MISMATCH",
+                () => replay.SendAuthorizedInvoiceEmailAsync(sale.Id, mismatch));
+        }
         Assert.Single(_smtp.Messages);
         await ConflictAsync("SALE_INVOICE_EMAIL_CONFIRM_RESEND", () => replay.SendAuthorizedInvoiceEmailAsync(sale.Id, Manual()));
         var repeat = Manual();
@@ -201,6 +233,122 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
     }
 
     [Fact]
+    public async Task Update_test_and_resolve_sender_in_one_context_use_durable_probe_result()
+    {
+        var f = await SetupAsync();
+        await using var db = database.CreateDbContext();
+        var service = Settings(f, db, new StaticOperationalContextAccessor(f.Admin));
+        var saved = await service.UpdateAsync(new()
+        {
+            IsEnabled = true, SmtpHost = "one-context.example.test", FromEmail = "sender@example.test",
+            SmtpPassword = "synthetic-only"
+        });
+        Assert.Null(saved.LastTestSucceeded);
+        Assert.True((await service.SendTestAsync(new() { ToEmail = BuyerEmail })).Success);
+        Assert.True((await service.GetConfiguredSenderSettingsAsync()).Settings.LastTestSucceeded);
+
+        var edited = await service.UpdateAsync(new()
+        {
+            IsEnabled = true, SmtpHost = "one-context-changed.example.test", FromEmail = "sender@example.test"
+        });
+        Assert.Null(edited.LastTestSucceeded);
+        await ConflictAsync("COMPANY_EMAIL_NOT_TESTED", () => service.GetConfiguredSenderSettingsAsync());
+        Assert.Single(_smtp.Messages);
+    }
+
+    [Fact]
+    public async Task Sender_change_invalidates_a_test_that_commits_before_the_edit_takes_its_lock()
+    {
+        var f = await SetupAsync();
+        await SetPolicyAsync(f, true);
+        await using var probeDb = database.CreateDbContext();
+        await probeDb.CompanyEmailSettings.ExecuteUpdateAsync(s => s.SetProperty(x => x.LastTestSucceeded, (bool?)null));
+        var actor = new StaticOperationalContextAccessor(f.Admin);
+        var editingReached = new AsyncTestSignal();
+        var resumeEdit = new AsyncTestSignal();
+        await using var editDb = database.CreateDbContext(SqlCommandGateInterceptor.WaitBefore(
+            sql => sql.Contains("FROM \"CompanyEmailSettings\"") && sql.Contains("FOR UPDATE"),
+            resumeEdit, _ => editingReached.Set()));
+        var editing = Settings(f, editDb, actor).UpdateAsync(new()
+        {
+            IsEnabled = true, SmtpHost = "reverse-order.example.test", FromEmail = "sender@example.test"
+        });
+        try
+        {
+            await editingReached.WaitAsync();
+            Assert.True((await Settings(f, probeDb, actor).SendTestAsync(new() { ToEmail = BuyerEmail })).Success);
+            Assert.True((await probeDb.CompanyEmailSettings.AsNoTracking().SingleAsync()).LastTestSucceeded);
+        }
+        finally
+        {
+            resumeEdit.Set();
+            await editing;
+        }
+        await using var verify = database.CreateDbContext();
+        var settings = await verify.CompanyEmailSettings.SingleAsync();
+        Assert.Equal("reverse-order.example.test", settings.SmtpHost);
+        Assert.Null(settings.LastTestedAt);
+        Assert.Null(settings.LastTestSucceeded);
+        Assert.Null(settings.LastTestMessage);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Fiscal_commit_reads_visible_opt_in_without_waiting_for_locked_smtp_settings(bool visibleOn)
+    {
+        var f = await SetupAsync();
+        await SetPolicyAsync(f, visibleOn);
+        var sale = await SellAsync(f);
+        await StageForAuthorizationAsync(f);
+        f.Transport.Authorization = _ => Task.FromResult(Authorized(f, sale));
+        await using var edit = database.CreateDbContext();
+        var visibleRevision = await edit.CompanyEmailSettings
+            .Select(s => s.AutomaticInvoiceEmailRevision).SingleAsync();
+
+        await using var tx = await edit.Database.BeginTransactionAsync();
+        var uncommittedRevision = visibleOn ? (Guid?)null : Guid.NewGuid();
+        await edit.CompanyEmailSettings.Where(s => s.CompanyId == f.Tenant.CompanyId)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.AutomaticInvoiceEmailRevision, uncommittedRevision));
+
+        var authorization = CheckAutomaticAsync(f, sale);
+        int? deliveryId = null;
+        try
+        {
+            await authorization.WaitAsync(TimeSpan.FromSeconds(10));
+            await using var read = database.CreateDbContext();
+            Assert.Equal(SaleDocumentStatus.Authorized, (await read.Sales.AsNoTracking().SingleAsync()).DocumentStatus);
+            var delivery = await read.SaleInvoiceEmailDeliveries.AsNoTracking().SingleOrDefaultAsync(d => d.SaleId == sale.Id);
+            if (visibleOn)
+            {
+                Assert.NotNull(delivery);
+                Assert.Equal(visibleRevision, delivery.AutomaticPolicyRevision);
+                deliveryId = delivery.Id;
+            }
+            else
+            {
+                Assert.Null(delivery);
+            }
+        }
+        finally
+        {
+            await tx.CommitAsync();
+            await authorization;
+        }
+        if (deliveryId.HasValue)
+        {
+            await ProcessAsync(f, deliveryId.Value);
+            Assert.Equal("SALE_INVOICE_EMAIL_POLICY_REVOKED", (await DeliveryAsync(sale)).ErrorCode);
+        }
+        else
+        {
+            await using var read = database.CreateDbContext();
+            Assert.Empty(await read.SaleInvoiceEmailDeliveries.ToListAsync());
+        }
+        Assert.Empty(_smtp.Messages);
+    }
+
+    [Fact]
     public async Task Off_on_between_queue_scan_and_admission_never_revives_old_job()
     {
         var f = await SetupAsync();
@@ -235,7 +383,8 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
         var sale = await SellAsync(f);
         await AuthorizeAsync(f, sale);
         var pending = await DeliveryAsync(sale);
-        _smtp.Result = _ => throw new InvoiceSmtpRejection(Retryable: true);
+        var smtp = new SyntheticInvoiceSmtp();
+        _smtp.OnInvoice = (message, ct) => smtp.SendAsync(message, dataRejection: "451 synthetic quota before body", ct: ct);
         foreach (var expected in new[] { 1, 2, 3 })
         {
             await ProcessAsync(f, pending.Id);
@@ -259,6 +408,9 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
             }
         }
         Assert.Equal(3, _smtp.Messages.Count);
+        Assert.Equal(3, smtp.DataCommands);
+        Assert.Equal(0, smtp.CompletedBodies);
+        Assert.Equal(0, smtp.Acknowledged);
     }
 
     [Fact]
@@ -458,11 +610,19 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
     {
         public ConcurrentQueue<(int CompanyId, OutboundEmailMessage Message)> Messages { get; } = new();
         public Func<CancellationToken, Task>? Result { get; set; }
+        public Func<OutboundEmailMessage, CancellationToken, Task>? OnInvoice { get; set; }
 
         public Task SendAsync(CompanyEmailSettings settings, string smtpPassword, OutboundEmailMessage message, CancellationToken cancellationToken = default)
         {
             Messages.Enqueue((settings.CompanyId, message));
             return Result?.Invoke(cancellationToken) ?? Task.CompletedTask;
+        }
+
+        public Task SendInvoiceAsync(CompanyEmailSettings settings, string smtpPassword, OutboundEmailMessage message, CancellationToken ct)
+        {
+            if (OnInvoice is null) return SendAsync(settings, smtpPassword, message, ct);
+            Messages.Enqueue((settings.CompanyId, message));
+            return OnInvoice(message, ct);
         }
     }
 

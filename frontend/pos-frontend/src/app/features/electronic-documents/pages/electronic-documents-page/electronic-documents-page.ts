@@ -24,6 +24,10 @@ import {
 import { SriRideDialog } from '../../../pos-workstation/components/sri-ride-dialog/sri-ride-dialog';
 import {
   SaleInvoiceEmailDelivery,
+  InvoiceEmailAction,
+  SendSaleInvoiceEmailRequest,
+  invoiceEmailActionAfterError,
+  invoiceEmailSubmitLabel,
   invoiceEmailIssueLabel,
   saleInvoiceEmailDeliveryDetail,
   saleInvoiceEmailDeliveryStatusLabel,
@@ -534,8 +538,8 @@ export class ElectronicDocumentsPage implements OnInit, OnDestroy {
   }
 
   openEmail(document: ElectronicDocumentDetail): void {
-    this.emailRequestId = document.kind === ElectronicDocumentKind.Invoice ? crypto.randomUUID() : undefined;
-    this.emailConfirmResend.set(false);
+    this.emailRequest = undefined;
+    this.emailAction.set('draft');
     this.emailTo = document.buyerEmail?.trim() ?? '';
     this.emailCc = '';
     this.emailSubject = '';
@@ -546,23 +550,26 @@ export class ElectronicDocumentsPage implements OnInit, OnDestroy {
   }
 
   sendEmail(document: ElectronicDocumentDetail): void {
-    if (this.emailSending()) return;
+    const action = this.emailAction();
+    const invoice = document.kind === ElectronicDocumentKind.Invoice;
+    if (this.emailSending() || action === 'blocked' || action === 'new') return;
     this.emailSubmitted = true;
-    if (!this.isValidEmail(this.emailTo) || (!!this.emailCc.trim() && !this.isValidEmail(this.emailCc))) {
+    if (!this.emailRequest && (!this.isValidEmail(this.emailTo) || (!!this.emailCc.trim() && !this.isValidEmail(this.emailCc)))) {
       return;
     }
 
-    this.emailSending.set(true);
-    this.emailError.set('');
-    this.documentService.sendSriEmail(document.kind, document.id, {
-      ...(document.kind === ElectronicDocumentKind.Invoice
-        ? { requestId: this.emailRequestId, confirmResend: this.emailConfirmResend() }
-        : {}),
+    const draft = {
       toEmail: this.emailTo.trim(),
       ccEmail: this.trimToNull(this.emailCc),
       subject: this.trimToNull(this.emailSubject),
       message: this.trimToNull(this.emailMessage),
-    }).subscribe({
+    };
+    if (invoice) this.emailRequest ??= { ...draft, requestId: crypto.randomUUID() };
+    if (this.emailRequest && action === 'confirm') this.emailRequest.confirmResend = true;
+    const request = this.emailRequest ? { confirmResend: false, ...this.emailRequest } : draft;
+    this.emailSending.set(true);
+    this.emailError.set('');
+    this.documentService.sendSriEmail(document.kind, document.id, request).subscribe({
       next: () => {
         this.emailSending.set(false);
         this.emailVisible.set(false);
@@ -572,12 +579,19 @@ export class ElectronicDocumentsPage implements OnInit, OnDestroy {
       error: (error: HttpErrorResponse) => {
         this.emailSending.set(false);
         const code = readErrorCode(error);
-        if (code === 'SALE_INVOICE_EMAIL_CONFIRM_RESEND') this.emailConfirmResend.set(true);
-        this.emailError.set(document.kind === ElectronicDocumentKind.Invoice
-          ? invoiceEmailIssueLabel(code) ?? 'No se pudo confirmar el envío. Revisa el historial o vuelve a intentar desde este formulario.'
+        if (invoice) this.emailAction.set(invoiceEmailActionAfterError(code));
+        this.emailError.set(invoice
+          ? invoiceEmailIssueLabel(code) ?? 'No se pudo confirmar el envío. Puedes reintentar con los mismos datos.'
           : this.resolveError(error, 'No se pudo enviar el documento por email.'));
       },
     });
+  }
+
+  newEmail(): void {
+    if (this.emailAction() !== 'new') return;
+    this.emailRequest = undefined;
+    this.emailAction.set('draft');
+    this.emailError.set('');
   }
 
   canPrepare(document: ElectronicDocumentDetail): boolean {
@@ -698,8 +712,9 @@ export class ElectronicDocumentsPage implements OnInit, OnDestroy {
   }
 
   readonly deliveryDetail = saleInvoiceEmailDeliveryDetail;
-  readonly emailConfirmResend = signal(false);
-  private emailRequestId?: string;
+  readonly emailAction = signal<InvoiceEmailAction>('draft');
+  readonly emailSubmitLabel = invoiceEmailSubmitLabel;
+  private emailRequest?: SendSaleInvoiceEmailRequest;
 
   deliveryStatusSeverity(delivery: SaleInvoiceEmailDelivery): DocumentTagSeverity {
     return saleInvoiceEmailDeliveryStatusSeverity(delivery.status);

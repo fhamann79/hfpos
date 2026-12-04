@@ -44,6 +44,12 @@ namespace Pos.Backend.Api.Migrations
                 type: "uuid",
                 nullable: true);
 
+            migrationBuilder.AddColumn<byte[]>(
+                name: "ManualPayloadHash",
+                table: "SaleInvoiceEmailDeliveries",
+                type: "bytea",
+                nullable: true);
+
             migrationBuilder.AddColumn<DateTime>(
                 name: "NextAttemptAt",
                 table: "SaleInvoiceEmailDeliveries",
@@ -119,7 +125,7 @@ namespace Pos.Backend.Api.Migrations
                     IF EXISTS (SELECT 1 FROM "CompanyEmailSettings" WHERE "AutomaticInvoiceEmailRevision" IS NOT NULL)
                         OR EXISTS (
                             SELECT 1 FROM "SaleInvoiceEmailDeliveries"
-                            WHERE "ManualRequestId" IS NOT NULL OR "AuthorizationAttemptId" IS NOT NULL
+                            WHERE "ManualRequestId" IS NOT NULL OR "ManualPayloadHash" IS NOT NULL OR "AuthorizationAttemptId" IS NOT NULL
                                 OR "AutomaticPolicyRevision" IS NOT NULL OR "AttemptCount" > 0
                                 OR "NextAttemptAt" IS NOT NULL OR "SendExpiresAt" IS NOT NULL
                                 OR "CreatedByUserId" IS NULL OR "Status" IN ('Queued', 'Sending', 'Uncertain', 'Skipped')
@@ -172,6 +178,10 @@ namespace Pos.Backend.Api.Migrations
 
             migrationBuilder.DropColumn(
                 name: "ManualRequestId",
+                table: "SaleInvoiceEmailDeliveries");
+
+            migrationBuilder.DropColumn(
+                name: "ManualPayloadHash",
                 table: "SaleInvoiceEmailDeliveries");
 
             migrationBuilder.DropColumn(

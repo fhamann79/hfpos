@@ -63,9 +63,16 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         await EnsureCompanyExistsAsync(operationalContext.CompanyId);
 
         var normalized = NormalizeAndValidateUpdate(dto);
+        await using var tx = await _context.Database.BeginTransactionAsync();
+        // Serialize the read/modify/write with the probe's conditional UPDATE, not with SMTP I/O.
+        var previouslyTracked = _context.CompanyEmailSettings.Local.FirstOrDefault(s => s.CompanyId == operationalContext.CompanyId);
         var settings = await _context.CompanyEmailSettings
-            .FirstOrDefaultAsync(s => s.CompanyId == operationalContext.CompanyId);
-        var now = DateTime.UtcNow;
+            .FromSqlInterpolated($@"SELECT * FROM ""CompanyEmailSettings""
+                WHERE ""CompanyId"" = {operationalContext.CompanyId} FOR UPDATE")
+            .SingleOrDefaultAsync();
+        if (settings is not null && ReferenceEquals(settings, previouslyTracked))
+            await _context.Entry(settings).ReloadAsync();
+        var now = await _context.Database.SqlQuery<DateTime>($"SELECT clock_timestamp() AS \"Value\"").SingleAsync();
         var previous = settings is null
             ? null
             : new EmailSenderConfigurationSnapshot(
@@ -134,6 +141,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         }
 
         await _context.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return MapSettings(settings.CompanyId, settings);
     }
@@ -149,6 +157,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         }
 
         var settings = await _context.CompanyEmailSettings
+            .AsNoTracking()
             .Include(s => s.Company)
             .FirstOrDefaultAsync(s => s.CompanyId == operationalContext.CompanyId);
 
@@ -183,7 +192,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
                 .SetProperty(s => s.LastTestedAt, testedAt)
                 .SetProperty(s => s.LastTestSucceeded, success)
                 .SetProperty(s => s.LastTestMessage, detail)
-                .SetProperty(s => s.UpdatedAt, testedAt)
+                .SetProperty(s => s.UpdatedAt, DateTime.UtcNow)
                 .SetProperty(s => s.UpdatedByUserId, operationalContext.UserId));
         return new CompanyEmailTestResultDto
         {
@@ -199,6 +208,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         await EnsureCompanyExistsAsync(operationalContext.CompanyId);
 
         var settings = await _context.CompanyEmailSettings
+            .AsNoTracking()
             .Include(s => s.Company)
             .FirstOrDefaultAsync(s => s.CompanyId == operationalContext.CompanyId);
 

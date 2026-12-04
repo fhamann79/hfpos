@@ -12,6 +12,7 @@ import { CashSessionService } from '../../../cash-sessions/services/cash-session
 import { CreditNoteService } from '../../../credit-notes/services/credit-note.service';
 import { PosProduct } from '../../models/pos-product.model';
 import { SaleListItem } from '../../models/sale-list-item.model';
+import { Sale } from '../../models/sale.model';
 import { SalePaymentMethod } from '../../models/sale-payment-method.model';
 import { PosKeyboardService } from '../../services/pos-keyboard.service';
 import { PosProductCatalogService } from '../../services/pos-product-catalog.service';
@@ -25,6 +26,7 @@ describe('PosWorkstationPage void refresh', () => {
   };
 
   const workstationService = {
+    sendSaleInvoiceEmail: vi.fn((_id: number, _payload: { requestId?: string; toEmail: string }) => of({})),
     voidSale: vi.fn(() => of({ id: 42, isVoided: true })),
     isBusinessError: vi.fn((error: HttpErrorResponse, code: string) => error.error?.error === code),
     resolveBusinessError: vi.fn(() => 'Debes abrir una caja para registrar la devolución de efectivo.'),
@@ -46,6 +48,28 @@ describe('PosWorkstationPage void refresh', () => {
         { provide: MessageService, useValue: { add: vi.fn() } },
       ],
     });
+  });
+
+  it('retries the pinned invoice payload and requires a separate action after definite rejection', () => {
+    workstationService.sendSaleInvoiceEmail
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+        status: 502, error: { error: 'SALE_INVOICE_EMAIL_SEND_FAILED' },
+      })));
+    const component = TestBed.runInInjectionContext(() => new PosWorkstationPage());
+    component.invoiceEmailSale.set({ id: 42 } as Sale);
+    component.sendInvoiceEmail({ toEmail: 'original@example.test', message: 'original' });
+    expect(component.invoiceEmailAction()).toBe('retry');
+    component.sendInvoiceEmail({ toEmail: 'edited@example.test', message: 'edited' });
+    expect(component.invoiceEmailAction()).toBe('new');
+    const first = workstationService.sendSaleInvoiceEmail.mock.calls[0][1];
+    expect(workstationService.sendSaleInvoiceEmail.mock.calls[1][1]).toEqual(first);
+    component.newInvoiceEmail();
+    expect(workstationService.sendSaleInvoiceEmail).toHaveBeenCalledTimes(2);
+    component.sendInvoiceEmail({ toEmail: 'edited@example.test', message: 'edited' });
+    const next = workstationService.sendSaleInvoiceEmail.mock.calls[2][1];
+    expect(next.requestId).not.toBe(first.requestId);
+    expect(next.toEmail).toBe('edited@example.test');
   });
 
   it('adds and increases a zero-stock service but rejects physical zero stock and inactive services', () => {

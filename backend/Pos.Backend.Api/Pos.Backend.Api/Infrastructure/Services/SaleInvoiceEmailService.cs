@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Net.Mail;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Pos.Backend.Api.Core.DTOs;
 using Pos.Backend.Api.Core.Entities;
@@ -22,6 +24,7 @@ public partial class SaleInvoiceEmailService : ISaleInvoiceEmailService
     private const string DeliveryBusyCode = "SALE_INVOICE_EMAIL_BUSY";
     private const string DeliveryUncertainCode = "SALE_INVOICE_EMAIL_UNCERTAIN";
     private const string ConfirmResendCode = "SALE_INVOICE_EMAIL_CONFIRM_RESEND";
+    private const string RequestMismatchCode = "SALE_INVOICE_EMAIL_REQUEST_MISMATCH";
 
     private readonly PosDbContext _context;
     private readonly IOperationalContextAccessor _operationalContextAccessor;
@@ -56,9 +59,13 @@ public partial class SaleInvoiceEmailService : ISaleInvoiceEmailService
         var operationalContext = await _operationalContextAccessor.GetRequiredContextAsync();
         var toEmail = NormalizeAndValidateEmail(dto.ToEmail, required: true);
         var ccEmail = NormalizeAndValidateEmail(dto.CcEmail, required: false);
+        var customSubject = NormalizeSubject(dto.Subject);
         var customMessage = NormalizeMessage(dto.Message);
         if (dto.RequestId == Guid.Empty || (dto.ConfirmResend && !dto.RequestId.HasValue))
             throw new InvalidOperationException("SALE_INVOICE_EMAIL_OPERATION_FAILED");
+        var payloadHash = dto.RequestId.HasValue
+            ? SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { toEmail, ccEmail, customSubject, customMessage }))
+            : null;
 
         var scope = new DeliveryScope(saleId, operationalContext.CompanyId, operationalContext.EstablishmentId, operationalContext.EmissionPointId);
         SaleInvoiceEmailDelivery delivery;
@@ -79,6 +86,8 @@ public partial class SaleInvoiceEmailService : ISaleInvoiceEmailService
                 if (previous is not null)
                 {
                     await tx.CommitAsync();
+                    if (previous.ManualPayloadHash is null || !CryptographicOperations.FixedTimeEquals(previous.ManualPayloadHash, payloadHash!))
+                        throw new InvalidOperationException(RequestMismatchCode);
                     return ManualResult(previous);
                 }
             }
@@ -95,7 +104,7 @@ public partial class SaleInvoiceEmailService : ISaleInvoiceEmailService
                 throw new InvalidOperationException(refusal);
             }
 
-            var subject = NormalizeSubject(dto.Subject, sale);
+            var subject = customSubject ?? DefaultSubject(sale);
             var xml = await GetAuthorizedXmlAsync(sale.Id);
             var ride = await GetRidePdfAsync(sale.Id);
             message = BuildEmailMessage(sale, toEmail!, ccEmail, subject, customMessage, xml, ride);
@@ -107,6 +116,7 @@ public partial class SaleInvoiceEmailService : ISaleInvoiceEmailService
             delivery.CcEmail = ccEmail;
             delivery.CreatedByUserId = operationalContext.UserId;
             delivery.ManualRequestId = dto.RequestId;
+            delivery.ManualPayloadHash = payloadHash;
             _context.SaleInvoiceEmailDeliveries.Add(delivery);
             StartSending(delivery, await DatabaseTimeAsync(default), deadline);
             await _context.SaveChangesAsync();
@@ -340,7 +350,7 @@ public partial class SaleInvoiceEmailService : ISaleInvoiceEmailService
         return normalized;
     }
 
-    private static string NormalizeSubject(string? value, Sale sale)
+    private static string? NormalizeSubject(string? value)
     {
         var normalized = NormalizeOptional(value);
 
@@ -349,7 +359,7 @@ public partial class SaleInvoiceEmailService : ISaleInvoiceEmailService
             throw new InvalidOperationException("SALE_INVOICE_EMAIL_OPERATION_FAILED");
         }
 
-        return normalized ?? DefaultSubject(sale);
+        return normalized;
     }
 
     private static string DefaultSubject(Sale sale)

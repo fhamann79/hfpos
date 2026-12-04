@@ -3139,6 +3139,9 @@ namespace Pos.Backend.Api.Migrations
                     b.Property<int>("EstablishmentId")
                         .HasColumnType("integer");
 
+                    b.Property<byte[]>("ManualPayloadHash")
+                        .HasColumnType("bytea");
+
                     b.Property<Guid?>("ManualRequestId")
                         .HasColumnType("uuid");
 

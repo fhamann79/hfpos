@@ -28,9 +28,12 @@ public partial class SaleInvoiceEmailService
     internal static async Task EnqueueAutomaticAsync(
         PosDbContext context, Sale sale, SriSubmissionAttempt authorization, DateTime now, CancellationToken ct)
     {
-        // The fiscal completion transaction already owns the sale lock. No delivery I/O belongs here.
-        var settings = await LockedSettings(context, sale.CompanyId).SingleOrDefaultAsync(ct);
-        if (settings?.AutomaticInvoiceEmailRevision is not { } revision)
+        // Fiscal completion captures committed intent without waiting for a sender configuration edit.
+        var visibleRevision = await context.CompanyEmailSettings.AsNoTracking()
+            .Where(s => s.CompanyId == sale.CompanyId)
+            .Select(s => s.AutomaticInvoiceEmailRevision)
+            .SingleOrDefaultAsync(ct);
+        if (visibleRevision is not { } revision)
             return;
 
         var recipient = NormalizeOptional(sale.BuyerEmailSnapshot);
