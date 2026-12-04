@@ -53,23 +53,33 @@ internal static class FiscalRecoveryEvidence
 
     internal static bool IsOriginalAuthorizationRecord(SriAuthorizationResponse response, Sale sale, bool officialRejection = false)
     {
-        var environmentMatches = (sale.SriEnvironment, response.AuthorizationEnvironment?.Trim().ToUpperInvariant()) switch
-        {
-            (1, "PRUEBAS" or "1") or (2, "PRODUCCIÓN" or "PRODUCCION" or "2") => true,
-            _ => false
-        };
         var authorizationNumberMatches = response.AuthorizationNumber == sale.AccessKey
             || response.IsRejected && string.IsNullOrEmpty(response.AuthorizationNumber)
             || officialRejection && response.AuthorizationNumber is null;
         if (response.ConsultedAccessKey != sale.AccessKey || !authorizationNumberMatches
-            || !response.HasSingleAuthorizationRecord || !environmentMatches
+            || !response.HasSingleAuthorizationRecord
+            || !AuthorizationEnvironmentMatches(sale.SriEnvironment, response.AuthorizationEnvironment)
             || string.IsNullOrWhiteSpace(response.AuthorizedXml) || string.IsNullOrWhiteSpace(sale.SriSignedXml))
             return false;
         try
         {
-            // Ignore XML declaration and outer formatting; compare the complete signed invoice, including its signature.
-            return XNode.DeepEquals(XDocument.Parse(response.AuthorizedXml, LoadOptions.PreserveWhitespace).Root,
-                XDocument.Parse(sale.SriSignedXml, LoadOptions.PreserveWhitespace).Root);
+            return MatchesSignedInvoice(XDocument.Parse(response.AuthorizedXml, LoadOptions.PreserveWhitespace).Root,
+                sale.SriSignedXml);
+        }
+        catch (XmlException) { return false; }
+    }
+
+    internal static bool AuthorizationEnvironmentMatches(int? environment, string? evidence)
+        => (environment, evidence?.Trim().ToUpperInvariant()) is
+            (1, "PRUEBAS" or "1") or (2, "PRODUCCIÓN" or "PRODUCCION" or "2");
+
+    internal static bool MatchesSignedInvoice(XElement? authorizedInvoice, string? signedXml)
+    {
+        if (authorizedInvoice is null || string.IsNullOrWhiteSpace(signedXml)) return false;
+        try
+        {
+            // Ignore the XML declaration, not the contents or the signature of the original.
+            return XNode.DeepEquals(authorizedInvoice, XDocument.Parse(signedXml, LoadOptions.PreserveWhitespace).Root);
         }
         catch (XmlException) { return false; }
     }

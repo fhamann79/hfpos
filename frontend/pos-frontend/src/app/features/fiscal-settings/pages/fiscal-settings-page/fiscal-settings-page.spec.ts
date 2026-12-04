@@ -33,6 +33,9 @@ describe('FiscalSettingsPage company delegation', () => {
       getSriSettings: vi.fn(() => of(settings)),
       updateSriSettings: vi.fn(() => of({ ...settings, automaticProcessingEnabled: true, automaticProcessingRevision: 1 })),
       getSriReadiness: vi.fn(() => of(null)),
+      updateEmailSettings: vi.fn(() => of({
+        isEnabled: true, automaticInvoiceEmailEnabled: true, smtpPort: 587, encryptionMode: 'StartTls',
+      })),
     };
     TestBed.configureTestingModule({ providers: [
       FormBuilder,
@@ -44,6 +47,21 @@ describe('FiscalSettingsPage company delegation', () => {
     ] });
     page = TestBed.runInInjectionContext(() => new FiscalSettingsPage());
     page.loadSriSettings();
+  });
+
+  it('changes invoice email opt-in only when explicitly edited', () => {
+    const control = page.emailForm.controls.automaticInvoiceEmailEnabled;
+    expect(control.value).toBe(false);
+    page.saveEmailSettings();
+    expect(service['updateEmailSettings']).toHaveBeenLastCalledWith(expect.objectContaining({
+      automaticInvoiceEmailEnabled: undefined,
+    }));
+    control.setValue(false);
+    control.markAsDirty();
+    page.saveEmailSettings();
+    expect(service['updateEmailSettings']).toHaveBeenLastCalledWith(expect.objectContaining({
+      automaticInvoiceEmailEnabled: false,
+    }));
   });
 
   it('defaults off and requires explicit confirmation before saving a delegation', () => {

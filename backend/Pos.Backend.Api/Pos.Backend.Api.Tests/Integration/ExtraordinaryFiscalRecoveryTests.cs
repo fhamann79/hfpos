@@ -197,10 +197,28 @@ public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db,
         var (fixture, original) = await SeedAsync();
         using var soap = new Soap(original) { Scenario = scenario };
         await using var scope = Scope(fixture, soap);
+        scope.Db.CompanyEmailSettings.Add(new CompanyEmailSettings
+        {
+            CompanyId = original.CompanyId, AutomaticInvoiceEmailRevision = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        });
+        await scope.Db.SaveChangesAsync();
         Assert.Equal(expected, (await scope.Submission.RecoverReceptionAsync(original.Id, Grounds, default)).Code);
         Assert.Equal(new[] { "authorization" }, soap.Calls);
         Assert.Equal(expected == "FISCAL_RECOVERY_AUTHORIZED",
             (await scope.Db.Sales.AsNoTracking().SingleAsync()).DocumentStatus == SaleDocumentStatus.Authorized);
+        var deliveries = await scope.Db.SaleInvoiceEmailDeliveries.AsNoTracking().ToListAsync();
+        if (expected == "FISCAL_RECOVERY_AUTHORIZED")
+        {
+            var delivery = Assert.Single(deliveries);
+            Assert.Equal(original.Id, delivery.SaleId);
+            Assert.NotNull(delivery.AuthorizationAttemptId);
+            Assert.Equal("SALE_INVOICE_EMAIL_RECIPIENT_UNAVAILABLE", delivery.ErrorCode);
+        }
+        else
+        {
+            Assert.Empty(deliveries);
+        }
     }
 
     [Theory]

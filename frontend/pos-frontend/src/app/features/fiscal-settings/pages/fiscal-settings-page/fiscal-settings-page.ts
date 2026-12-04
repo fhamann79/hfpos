@@ -220,6 +220,7 @@ export class FiscalSettingsPage implements OnInit, OnDestroy {
 
   readonly emailForm = this.fb.nonNullable.group({
     isEnabled: [false],
+    automaticInvoiceEmailEnabled: [false],
     smtpHost: ['', [Validators.maxLength(255)]],
     smtpPort: [587, [Validators.required, Validators.min(1), Validators.max(65535)]],
     encryptionMode: ['StartTls' as CompanyEmailEncryptionMode, [Validators.required]],
@@ -530,6 +531,9 @@ export class FiscalSettingsPage implements OnInit, OnDestroy {
     this.fiscalSettingsService
       .updateEmailSettings({
         isEnabled: values.isEnabled,
+        automaticInvoiceEmailEnabled: this.emailForm.controls.automaticInvoiceEmailEnabled.dirty
+          ? values.automaticInvoiceEmailEnabled
+          : undefined,
         smtpHost: this.normalizeOptional(values.smtpHost),
         smtpPort: values.smtpPort,
         encryptionMode: values.encryptionMode,
@@ -1188,6 +1192,7 @@ export class FiscalSettingsPage implements OnInit, OnDestroy {
   private patchEmailForm(settings: CompanyEmailSettings): void {
     this.emailForm.patchValue({
       isEnabled: settings.isEnabled,
+      automaticInvoiceEmailEnabled: settings.automaticInvoiceEmailEnabled ?? false,
       smtpHost: settings.smtpHost ?? '',
       smtpPort: settings.smtpPort || 587,
       encryptionMode: settings.encryptionMode ?? 'StartTls',
@@ -1197,6 +1202,7 @@ export class FiscalSettingsPage implements OnInit, OnDestroy {
       fromDisplayName: settings.fromDisplayName ?? '',
       replyToEmail: settings.replyToEmail ?? '',
     });
+    this.emailForm.controls.automaticInvoiceEmailEnabled.markAsPristine();
   }
 
   private loadBrandingLogoPreview(): void {

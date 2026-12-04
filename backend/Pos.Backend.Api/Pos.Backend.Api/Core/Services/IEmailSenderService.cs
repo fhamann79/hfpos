@@ -10,4 +10,11 @@ public interface IEmailSenderService
         string smtpPassword,
         OutboundEmailMessage message,
         CancellationToken cancellationToken = default);
+
+    Task SendInvoiceAsync(
+        CompanyEmailSettings settings,
+        string smtpPassword,
+        OutboundEmailMessage message,
+        CancellationToken cancellationToken)
+        => SendAsync(settings, smtpPassword, message, cancellationToken);
 }

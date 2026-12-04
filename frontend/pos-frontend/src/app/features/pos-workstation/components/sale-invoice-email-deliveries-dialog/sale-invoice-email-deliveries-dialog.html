@@ -59,11 +59,14 @@
             <small>Creado {{ deliveryCreatedAtLabel(delivery) }}</small>
           }
         </td>
-        <td class="email-cell">{{ delivery.toEmail }}</td>
+        <td class="email-cell">{{ delivery.toEmail || '-' }}</td>
         <td class="email-cell">{{ delivery.ccEmail || '-' }}</td>
         <td class="subject-cell">{{ delivery.subject || '-' }}</td>
         <td class="status-cell">
           <p-tag [value]="statusLabel(delivery)" [severity]="statusSeverity(delivery)"></p-tag>
+          @if (delivery.saleId != null) {
+            <small>{{ delivery.isAutomatic ? 'Automático' : 'Manual' }}</small>
+          }
         </td>
         <td class="error-cell">
           <span>{{ errorDetail(delivery) }}</span>

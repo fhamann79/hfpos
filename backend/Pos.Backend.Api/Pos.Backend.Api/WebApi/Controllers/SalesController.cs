@@ -435,6 +435,9 @@ public class SalesController : ControllerBase
             "SRI_AUTHORIZATION_REJECTED" => Conflict(new ApiErrorResponse { Error = code }),
             "SRI_ALREADY_AUTHORIZED" => Conflict(new ApiErrorResponse { Error = code }),
             "SALE_VOIDED" => Conflict(new ApiErrorResponse { Error = code }),
+            "SALE_INVOICE_EMAIL_BUSY" or "SALE_INVOICE_EMAIL_UNCERTAIN" or "SALE_INVOICE_EMAIL_CONFIRM_RESEND"
+                or "SALE_INVOICE_EMAIL_REQUEST_MISMATCH"
+                => Conflict(new ApiErrorResponse { Error = code }),
             "SALE_NOT_AUTHORIZED" => Conflict(new ApiErrorResponse { Error = code }),
             "SRI_AUTHORIZED_XML_NOT_AVAILABLE" => Conflict(new ApiErrorResponse { Error = code }),
             "SRI_RIDE_PDF_NOT_AVAILABLE" => Conflict(new ApiErrorResponse { Error = code }),

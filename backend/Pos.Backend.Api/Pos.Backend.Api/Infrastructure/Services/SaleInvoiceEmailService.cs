@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Net.Mail;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Pos.Backend.Api.Core.DTOs;
 using Pos.Backend.Api.Core.Entities;
@@ -12,19 +14,23 @@ using Pos.Backend.Api.Infrastructure.Data;
 
 namespace Pos.Backend.Api.Infrastructure.Services;
 
-public class SaleInvoiceEmailService : ISaleInvoiceEmailService
+public partial class SaleInvoiceEmailService : ISaleInvoiceEmailService
 {
-    private const string SuccessMessage = "Factura enviada por email correctamente.";
+    private const string SuccessMessage = "Factura aceptada por el servidor de correo.";
     private const string XmlContentType = "application/xml";
     private const string DeliveryStatusSucceeded = "Succeeded";
     private const string DeliveryStatusFailed = "Failed";
     private const string DeliverySendFailedCode = "SALE_INVOICE_EMAIL_SEND_FAILED";
+    private const string DeliveryBusyCode = "SALE_INVOICE_EMAIL_BUSY";
+    private const string DeliveryUncertainCode = "SALE_INVOICE_EMAIL_UNCERTAIN";
+    private const string ConfirmResendCode = "SALE_INVOICE_EMAIL_CONFIRM_RESEND";
+    private const string RequestMismatchCode = "SALE_INVOICE_EMAIL_REQUEST_MISMATCH";
 
     private readonly PosDbContext _context;
     private readonly IOperationalContextAccessor _operationalContextAccessor;
     private readonly ISriSubmissionService _sriSubmissionService;
     private readonly ISriRidePdfService _sriRidePdfService;
-    private readonly ICompanyEmailSettingsService _companyEmailSettingsService;
+    private readonly CompanyEmailSettingsService _companyEmailSettingsService;
     private readonly IEmailSenderService _emailSenderService;
     private readonly ILogger<SaleInvoiceEmailService> _logger;
 
@@ -33,7 +39,7 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
         IOperationalContextAccessor operationalContextAccessor,
         ISriSubmissionService sriSubmissionService,
         ISriRidePdfService sriRidePdfService,
-        ICompanyEmailSettingsService companyEmailSettingsService,
+        CompanyEmailSettingsService companyEmailSettingsService,
         IEmailSenderService emailSenderService,
         ILogger<SaleInvoiceEmailService> logger)
     {
@@ -51,86 +57,94 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
         SendSaleInvoiceEmailRequestDto dto)
     {
         var operationalContext = await _operationalContextAccessor.GetRequiredContextAsync();
-        var sale = await LoadSaleAsync(saleId, operationalContext);
-        ValidateSaleCanBeSentByEmail(sale);
-
         var toEmail = NormalizeAndValidateEmail(dto.ToEmail, required: true);
         var ccEmail = NormalizeAndValidateEmail(dto.CcEmail, required: false);
-        var subject = NormalizeSubject(dto.Subject, sale);
+        var customSubject = NormalizeSubject(dto.Subject);
         var customMessage = NormalizeMessage(dto.Message);
-        var authorizedXml = await GetAuthorizedXmlAsync(sale.Id);
-        var ridePdf = await GetRidePdfAsync(sale.Id);
-        var senderSettings = await _companyEmailSettingsService.GetConfiguredSenderSettingsAsync();
+        if (dto.RequestId == Guid.Empty || (dto.ConfirmResend && !dto.RequestId.HasValue))
+            throw new InvalidOperationException("SALE_INVOICE_EMAIL_OPERATION_FAILED");
+        var payloadHash = dto.RequestId.HasValue
+            ? SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { toEmail, ccEmail, customSubject, customMessage }))
+            : null;
 
-        var emailMessage = BuildEmailMessage(
-            sale,
-            toEmail!,
-            ccEmail,
-            subject,
-            customMessage,
-            authorizedXml,
-            ridePdf);
-
-        try
+        var scope = new DeliveryScope(saleId, operationalContext.CompanyId, operationalContext.EstablishmentId, operationalContext.EmissionPointId);
+        SaleInvoiceEmailDelivery delivery;
+        OutboundEmailMessage message;
+        CompanyEmailSenderSettings sender;
+        using var deadline = new CancellationTokenSource();
+        await using (var tx = await _context.Database.BeginTransactionAsync())
         {
-            await _emailSenderService.SendAsync(
-                senderSettings.Settings,
-                senderSettings.SmtpPassword,
-                emailMessage);
+            await new TenantAdministrationGuard(_context).LockOperationalWriteAsync(operationalContext);
+            var sale = await LockSaleAsync(scope, default) ?? throw new KeyNotFoundException("SALE_NOT_FOUND");
+            ValidateSaleCanBeSentByEmail(sale);
+            var now = await DatabaseTimeAsync(default);
+            var live = await RecoverExpiredSendAsync(scope, now, default);
+            if (dto.RequestId.HasValue)
+            {
+                var previous = await Deliveries(scope).AsNoTracking().SingleOrDefaultAsync(d =>
+                    d.CreatedByUserId == operationalContext.UserId && d.ManualRequestId == dto.RequestId);
+                if (previous is not null)
+                {
+                    await tx.CommitAsync();
+                    if (previous.ManualPayloadHash is null || !CryptographicOperations.FixedTimeEquals(previous.ManualPayloadHash, payloadHash!))
+                        throw new InvalidOperationException(RequestMismatchCode);
+                    return ManualResult(previous);
+                }
+            }
+
+            // Commit stale-state recovery even when the next manual request is refused.
+            var refusal = live ? DeliveryBusyCode
+                : await Deliveries(scope).AnyAsync(d => d.Status == Uncertain) ? DeliveryUncertainCode
+                : !dto.ConfirmResend && await Deliveries(scope).AnyAsync(d => d.Status == DeliveryStatusSucceeded
+                    && (d.AttemptCount > 0 || dto.RequestId.HasValue)) ? ConfirmResendCode
+                : null;
+            if (refusal is not null)
+            {
+                await tx.CommitAsync();
+                throw new InvalidOperationException(refusal);
+            }
+
+            var subject = customSubject ?? DefaultSubject(sale);
+            var xml = await GetAuthorizedXmlAsync(sale.Id);
+            var ride = await GetRidePdfAsync(sale.Id);
+            message = BuildEmailMessage(sale, toEmail!, ccEmail, subject, customMessage, xml, ride);
+            var settings = await LockSettingsAsync(scope.CompanyId, default);
+            sender = _companyEmailSettingsService.ResolveSender(settings
+                ?? throw new InvalidOperationException("COMPANY_EMAIL_SETTINGS_NOT_CONFIGURED"));
+
+            delivery = NewDelivery(sale, toEmail!, subject, now);
+            delivery.CcEmail = ccEmail;
+            delivery.CreatedByUserId = operationalContext.UserId;
+            delivery.ManualRequestId = dto.RequestId;
+            delivery.ManualPayloadHash = payloadHash;
+            _context.SaleInvoiceEmailDeliveries.Add(delivery);
+            StartSending(delivery, await DatabaseTimeAsync(default), deadline);
+            await _context.SaveChangesAsync();
+            await tx.CommitAsync();
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Could not send authorized invoice email. SaleId {SaleId}, CompanyId {CompanyId}, ToEmail {ToEmail}, DocumentNumber {DocumentNumber}",
-                sale.Id,
-                sale.CompanyId,
-                toEmail,
-                sale.Number);
 
-            await TryPersistDeliveryAsync(
-                sale,
-                operationalContext.UserId,
-                toEmail!,
-                ccEmail,
-                subject,
-                DeliveryStatusFailed,
-                sentAt: null,
-                DeliverySendFailedCode,
-                ex.InnerException?.Message ?? ex.Message);
+        await DispatchAsync(scope, delivery, sender, message, deadline.Token);
+        return ManualResult(delivery);
+    }
 
-            throw new InvalidOperationException(DeliverySendFailedCode, ex);
-        }
-
-        var sentAt = DateTime.UtcNow;
-
-        await TryPersistDeliveryAsync(
-            sale,
-            operationalContext.UserId,
-            toEmail!,
-            ccEmail,
-            subject,
-            DeliveryStatusSucceeded,
-            sentAt,
-            errorCode: null,
-            errorMessage: null);
-
-        _logger.LogInformation(
-            "Authorized invoice email sent. SaleId {SaleId}, CompanyId {CompanyId}, ToEmail {ToEmail}, DocumentNumber {DocumentNumber}",
-            sale.Id,
-            sale.CompanyId,
-            toEmail,
-            sale.Number);
-
+    private static SendSaleInvoiceEmailResultDto ManualResult(SaleInvoiceEmailDelivery delivery)
+    {
+        if (delivery.Status != DeliveryStatusSucceeded || !delivery.SentAt.HasValue)
+            throw new InvalidOperationException(delivery.Status switch
+            {
+                Sending => DeliveryBusyCode,
+                Uncertain => DeliveryUncertainCode,
+                _ => DeliverySendFailedCode
+            });
         return new SendSaleInvoiceEmailResultDto
         {
             Success = true,
             Message = SuccessMessage,
-            SentAt = sentAt,
-            ToEmail = toEmail!,
-            CcEmail = ccEmail,
-            DocumentNumber = sale.Number,
-            AuthorizationNumber = sale.AuthorizationNumber
+            SentAt = delivery.SentAt.Value,
+            ToEmail = delivery.ToEmail,
+            CcEmail = delivery.CcEmail,
+            DocumentNumber = delivery.DocumentNumberSnapshot,
+            AuthorizationNumber = delivery.AuthorizationNumberSnapshot
         };
     }
 
@@ -150,12 +164,9 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
             throw new KeyNotFoundException("SALE_NOT_FOUND");
         }
 
-        return await _context.SaleInvoiceEmailDeliveries
+        return await Deliveries(new DeliveryScope(saleId, operationalContext.CompanyId,
+                operationalContext.EstablishmentId, operationalContext.EmissionPointId))
             .AsNoTracking()
-            .Where(d => d.SaleId == saleId
-                && d.CompanyId == operationalContext.CompanyId
-                && d.EstablishmentId == operationalContext.EstablishmentId
-                && d.EmissionPointId == operationalContext.EmissionPointId)
             .OrderByDescending(d => d.CreatedAt)
             .ThenByDescending(d => d.Id)
             .Select(d => new SaleInvoiceEmailDeliveryDto
@@ -170,25 +181,12 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
                 SentAt = d.SentAt,
                 CreatedAt = d.CreatedAt,
                 CreatedByUserId = d.CreatedByUserId,
+                IsAutomatic = d.AuthorizationAttemptId != null,
                 DocumentNumberSnapshot = d.DocumentNumberSnapshot,
                 AuthorizationNumberSnapshot = d.AuthorizationNumberSnapshot,
-                ErrorCode = d.ErrorCode,
-                ErrorMessage = d.ErrorMessage
+                ErrorCode = d.ErrorCode
             })
             .ToListAsync();
-    }
-
-    private async Task<Sale> LoadSaleAsync(int saleId, OperationalContext operationalContext)
-    {
-        var sale = await _context.Sales
-            .AsNoTracking()
-            .Include(s => s.Company)
-            .FirstOrDefaultAsync(s => s.Id == saleId
-                && s.CompanyId == operationalContext.CompanyId
-                && s.EstablishmentId == operationalContext.EstablishmentId
-                && s.EmissionPointId == operationalContext.EmissionPointId);
-
-        return sale ?? throw new KeyNotFoundException("SALE_NOT_FOUND");
     }
 
     private static void ValidateSaleCanBeSentByEmail(Sale sale)
@@ -232,8 +230,8 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
         }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
         {
-            _logger.LogWarning(ex, "Authorized XML is not available for invoice email. SaleId {SaleId}", saleId);
-            throw new InvalidOperationException("SRI_AUTHORIZED_XML_NOT_AVAILABLE", ex);
+            _logger.LogWarning("Authorized XML is not available for invoice email. SaleId {SaleId}", saleId);
+            throw new InvalidOperationException("SRI_AUTHORIZED_XML_NOT_AVAILABLE");
         }
     }
 
@@ -252,53 +250,8 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
         }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
         {
-            _logger.LogWarning(ex, "RIDE PDF is not available for invoice email. SaleId {SaleId}", saleId);
-            throw new InvalidOperationException("SRI_RIDE_PDF_NOT_AVAILABLE", ex);
-        }
-    }
-
-    private async Task TryPersistDeliveryAsync(
-        Sale sale,
-        int userId,
-        string toEmail,
-        string? ccEmail,
-        string subject,
-        string status,
-        DateTime? sentAt,
-        string? errorCode,
-        string? errorMessage)
-    {
-        try
-        {
-            _context.SaleInvoiceEmailDeliveries.Add(new SaleInvoiceEmailDelivery
-            {
-                SaleId = sale.Id,
-                CompanyId = sale.CompanyId,
-                EstablishmentId = sale.EstablishmentId,
-                EmissionPointId = sale.EmissionPointId,
-                ToEmail = toEmail,
-                CcEmail = ccEmail,
-                Subject = subject,
-                Status = status,
-                SentAt = sentAt,
-                CreatedAt = DateTime.UtcNow,
-                CreatedByUserId = userId,
-                DocumentNumberSnapshot = sale.Number,
-                AuthorizationNumberSnapshot = sale.AuthorizationNumber,
-                ErrorCode = errorCode,
-                ErrorMessage = Truncate(errorMessage, 500)
-            });
-
-            await _context.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Could not persist sale invoice email delivery audit. SaleId {SaleId}, CompanyId {CompanyId}, Status {Status}",
-                sale.Id,
-                sale.CompanyId,
-                status);
+            _logger.LogWarning("RIDE PDF is not available for invoice email. SaleId {SaleId}", saleId);
+            throw new InvalidOperationException("SRI_RIDE_PDF_NOT_AVAILABLE");
         }
     }
 
@@ -309,13 +262,14 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
         string subject,
         string? customMessage,
         string authorizedXml,
-        SriRidePdfFileResult ridePdf)
+        SriRidePdfFileResult ridePdf,
+        string? issuerName = null)
     {
         var documentNumber = ValueOrDash(sale.Number);
         var authorizationNumber = ValueOrDash(sale.AuthorizationNumber);
         var authorizationDate = FormatDateTime(sale.AuthorizedAt);
         var total = FormatMoney(sale.Total);
-        var companyName = CompanyName(sale.Company);
+        var companyName = issuerName ?? CompanyName(sale.Company);
         var safeCustomMessage = FormatHtmlParagraphs(customMessage);
 
         var htmlBody = $"""
@@ -396,7 +350,7 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
         return normalized;
     }
 
-    private static string NormalizeSubject(string? value, Sale sale)
+    private static string? NormalizeSubject(string? value)
     {
         var normalized = NormalizeOptional(value);
 
@@ -405,8 +359,13 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
             throw new InvalidOperationException("SALE_INVOICE_EMAIL_OPERATION_FAILED");
         }
 
-        return normalized
-            ?? $"Factura electronica {ValueOrDash(sale.Number)} - {CompanyName(sale.Company)}";
+        return normalized;
+    }
+
+    private static string DefaultSubject(Sale sale)
+    {
+        var subject = $"Factura electronica {ValueOrDash(sale.Number)} - {CompanyName(sale.Company)}";
+        return subject.Length <= 180 ? subject : subject[..(char.IsHighSurrogate(subject[179]) ? 179 : 180)];
     }
 
     private static string? NormalizeMessage(string? value)
@@ -485,15 +444,6 @@ public class SaleInvoiceEmailService : ISaleInvoiceEmailService
 
     private static string HtmlEncode(string value)
         => HtmlEncoder.Default.Encode(value);
-
-    private static string? Truncate(string? value, int maxLength)
-    {
-        var normalized = NormalizeOptional(value);
-
-        return normalized is null || normalized.Length <= maxLength
-            ? normalized
-            : normalized[..maxLength];
-    }
 
     private static string? NormalizeOptional(string? value)
     {

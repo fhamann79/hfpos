@@ -17,6 +17,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
     private const string DefaultEncryptionMode = "StartTls";
     private const string TestSuccessMessage = "Correo de prueba enviado correctamente.";
     private const string TestFailureMessage = "No se pudo enviar el correo de prueba. Verifica host, puerto, seguridad, usuario, password/API key y remitente.";
+    private const string TestSettingsChangedMessage = "La configuracion cambio durante la prueba. Vuelve a probar los ajustes guardados.";
     private static readonly HashSet<string> EncryptionModes = new(StringComparer.OrdinalIgnoreCase)
     {
         "None",
@@ -62,9 +63,16 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         await EnsureCompanyExistsAsync(operationalContext.CompanyId);
 
         var normalized = NormalizeAndValidateUpdate(dto);
+        await using var tx = await _context.Database.BeginTransactionAsync();
+        // Serialize the read/modify/write with the probe's conditional UPDATE, not with SMTP I/O.
+        var previouslyTracked = _context.CompanyEmailSettings.Local.FirstOrDefault(s => s.CompanyId == operationalContext.CompanyId);
         var settings = await _context.CompanyEmailSettings
-            .FirstOrDefaultAsync(s => s.CompanyId == operationalContext.CompanyId);
-        var now = DateTime.UtcNow;
+            .FromSqlInterpolated($@"SELECT * FROM ""CompanyEmailSettings""
+                WHERE ""CompanyId"" = {operationalContext.CompanyId} FOR UPDATE")
+            .SingleOrDefaultAsync();
+        if (settings is not null && ReferenceEquals(settings, previouslyTracked))
+            await _context.Entry(settings).ReloadAsync();
+        var now = await _context.Database.SqlQuery<DateTime>($"SELECT clock_timestamp() AS \"Value\"").SingleAsync();
         var previous = settings is null
             ? null
             : new EmailSenderConfigurationSnapshot(
@@ -87,6 +95,14 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         }
 
         settings.IsEnabled = dto.IsEnabled;
+        if (dto.AutomaticInvoiceEmailEnabled == true)
+        {
+            settings.AutomaticInvoiceEmailRevision ??= Guid.NewGuid();
+        }
+        else if (dto.AutomaticInvoiceEmailEnabled == false)
+        {
+            settings.AutomaticInvoiceEmailRevision = null;
+        }
         settings.SmtpHost = normalized.SmtpHost;
         settings.SmtpPort = dto.SmtpPort;
         settings.EncryptionMode = normalized.EncryptionMode;
@@ -125,6 +141,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         }
 
         await _context.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return MapSettings(settings.CompanyId, settings);
     }
@@ -140,6 +157,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         }
 
         var settings = await _context.CompanyEmailSettings
+            .AsNoTracking()
             .Include(s => s.Company)
             .FirstOrDefaultAsync(s => s.CompanyId == operationalContext.CompanyId);
 
@@ -154,49 +172,34 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         var testedAt = DateTime.UtcNow;
         var message = BuildTestMessage(settings.Company, toEmail!, testedAt);
 
+        bool success;
         try
         {
             await _emailSenderService.SendAsync(settings, password, message);
-            settings.LastTestedAt = testedAt;
-            settings.LastTestSucceeded = true;
-            settings.LastTestMessage = TestSuccessMessage;
-            settings.UpdatedAt = testedAt;
-            settings.UpdatedByUserId = operationalContext.UserId;
-
-            await _context.SaveChangesAsync();
-
-            return new CompanyEmailTestResultDto
-            {
-                Success = true,
-                Message = TestSuccessMessage,
-                TestedAt = testedAt
-            };
+            success = true;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(
-                ex,
-                "Company email test failed for company {CompanyId}. Host {SmtpHost}, port {SmtpPort}, encryption {EncryptionMode}",
-                operationalContext.CompanyId,
-                settings.SmtpHost,
-                settings.SmtpPort,
-                settings.EncryptionMode);
-
-            settings.LastTestedAt = testedAt;
-            settings.LastTestSucceeded = false;
-            settings.LastTestMessage = TestFailureMessage;
-            settings.UpdatedAt = testedAt;
-            settings.UpdatedByUserId = operationalContext.UserId;
-
-            await _context.SaveChangesAsync();
-
-            return new CompanyEmailTestResultDto
-            {
-                Success = false,
-                Message = TestFailureMessage,
-                TestedAt = testedAt
-            };
+                "Company email test failed for company {CompanyId} ({ErrorType}).", operationalContext.CompanyId, ex.GetType().Name);
+            success = false;
         }
+        var detail = success ? TestSuccessMessage : TestFailureMessage;
+        // A slow test must not certify settings that were edited while SMTP was in progress.
+        var updated = await _context.CompanyEmailSettings
+            .Where(s => s.Id == settings.Id && s.CompanyId == operationalContext.CompanyId && s.UpdatedAt == settings.UpdatedAt)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(s => s.LastTestedAt, testedAt)
+                .SetProperty(s => s.LastTestSucceeded, success)
+                .SetProperty(s => s.LastTestMessage, detail)
+                .SetProperty(s => s.UpdatedAt, DateTime.UtcNow)
+                .SetProperty(s => s.UpdatedByUserId, operationalContext.UserId));
+        return new CompanyEmailTestResultDto
+        {
+            Success = success && updated == 1,
+            Message = updated == 1 ? detail : TestSettingsChangedMessage,
+            TestedAt = testedAt
+        };
     }
 
     public async Task<CompanyEmailSenderSettings> GetConfiguredSenderSettingsAsync()
@@ -205,6 +208,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         await EnsureCompanyExistsAsync(operationalContext.CompanyId);
 
         var settings = await _context.CompanyEmailSettings
+            .AsNoTracking()
             .Include(s => s.Company)
             .FirstOrDefaultAsync(s => s.CompanyId == operationalContext.CompanyId);
 
@@ -213,8 +217,12 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
             throw new InvalidOperationException("COMPANY_EMAIL_SETTINGS_NOT_CONFIGURED");
         }
 
-        ValidateSettingsForSending(settings);
+        return ResolveSender(settings);
+    }
 
+    internal CompanyEmailSenderSettings ResolveSender(CompanyEmailSettings settings)
+    {
+        ValidateSettingsForSending(settings);
         return new CompanyEmailSenderSettings
         {
             Settings = settings,
@@ -353,7 +361,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to unprotect SMTP password for company {CompanyId}", settings.CompanyId);
+            _logger.LogError("Failed to unprotect SMTP password for company {CompanyId}", settings.CompanyId);
             throw new InvalidOperationException("COMPANY_EMAIL_OPERATION_FAILED", ex);
         }
     }
@@ -391,6 +399,7 @@ public class CompanyEmailSettingsService : ICompanyEmailSettingsService
         {
             CompanyId = companyId,
             IsEnabled = settings?.IsEnabled ?? false,
+            AutomaticInvoiceEmailEnabled = settings?.AutomaticInvoiceEmailRevision.HasValue == true,
             SmtpHost = settings?.SmtpHost,
             SmtpPort = settings?.SmtpPort ?? DefaultSmtpPort,
             EncryptionMode = settings?.EncryptionMode ?? DefaultEncryptionMode,

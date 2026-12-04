@@ -36,27 +36,28 @@ public class SriRidePdfService : ISriRidePdfService
 
         try
         {
-            SriRidePdfFontResolver.Register();
-
-            var bytes = new RidePdfRenderer(ride).Render();
-
-            if (!IsPdf(bytes))
-            {
-                throw new InvalidOperationException("Generated RIDE file is not a PDF.");
-            }
-
-            return new SriRidePdfFileResult
-            {
-                Bytes = bytes,
-                ContentType = PdfContentType,
-                FileName = BuildFileName(ride)
-            };
+            return Render(ride);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not generate SRI RIDE PDF. SaleId {SaleId}", saleId);
             throw new InvalidOperationException("SRI_RIDE_PDF_GENERATION_FAILED", ex);
         }
+    }
+
+    internal static SriRidePdfFileResult Render(SriRideDto ride)
+    {
+        SriRidePdfFontResolver.Register();
+        var bytes = new RidePdfRenderer(ride).Render();
+        if (!IsPdf(bytes))
+            throw new InvalidOperationException("SRI_RIDE_PDF_GENERATION_FAILED");
+
+        return new SriRidePdfFileResult
+        {
+            Bytes = bytes,
+            ContentType = PdfContentType,
+            FileName = BuildFileName(ride)
+        };
     }
 
     public async Task<SriRidePdfFileResult> GenerateCreditNoteAsync(

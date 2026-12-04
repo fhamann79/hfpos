@@ -102,11 +102,12 @@ code.long-code {
 
 :host ::ng-deep .status-cell .p-tag {
   max-width:100%;
-  white-space:nowrap;
+  white-space:normal;
 }
 
 .date-cell strong,
 .date-cell small,
+.status-cell small,
 .error-cell span {
   display:block;
   line-height:1.35;

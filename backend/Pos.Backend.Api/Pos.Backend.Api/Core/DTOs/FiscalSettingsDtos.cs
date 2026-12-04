@@ -63,6 +63,8 @@ public class CompanyEmailSettingsDto
 
     public bool IsEnabled { get; set; }
 
+    public bool AutomaticInvoiceEmailEnabled { get; set; }
+
     public string? SmtpHost { get; set; }
 
     public int SmtpPort { get; set; }
@@ -89,6 +91,8 @@ public class CompanyEmailSettingsDto
 public class UpdateCompanyEmailSettingsDto
 {
     public bool IsEnabled { get; set; }
+
+    public bool? AutomaticInvoiceEmailEnabled { get; set; }
 
     public string? SmtpHost { get; set; }
 

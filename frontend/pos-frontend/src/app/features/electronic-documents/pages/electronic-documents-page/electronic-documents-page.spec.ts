@@ -198,6 +198,50 @@ describe('ElectronicDocumentsPage', () => {
     expect(service['sendSriEmail']).not.toHaveBeenCalled();
   });
 
+  it('uses one request id for a retry and requires an explicit action to confirm resend', () => {
+    const invoice = detail({ buyerEmail: 'buyer@example.test' });
+    service['sendSriEmail']
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+        status: 409, error: { error: 'SALE_INVOICE_EMAIL_CONFIRM_RESEND' },
+      })));
+    component.openEmail(invoice);
+    component.sendEmail(invoice);
+    expect(component.emailAction()).toBe('retry');
+    component.emailTo = 'edited@example.test';
+    component.emailMessage = 'Edited text';
+    component.sendEmail(invoice);
+    expect(component.emailAction()).toBe('confirm');
+    expect(service['sendSriEmail']).toHaveBeenCalledTimes(2);
+    component.sendEmail(invoice);
+    const firstPayload = service['sendSriEmail'].mock.calls[0][2];
+    expect(firstPayload).toEqual(expect.objectContaining({ requestId: expect.any(String), confirmResend: false }));
+    expect(service['sendSriEmail'].mock.calls[1][2]).toEqual(firstPayload);
+    expect(service['sendSriEmail'].mock.calls[2][2]).toEqual({ ...firstPayload, confirmResend: true });
+  });
+
+  it('does not send again after an uncertain outcome and opens a new intent only after a definite failure', () => {
+    const invoice = detail({ buyerEmail: 'buyer@example.test' });
+    service['sendSriEmail']
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 502, error: { error: 'SALE_INVOICE_EMAIL_SEND_FAILED' } })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'SALE_INVOICE_EMAIL_UNCERTAIN' } })));
+    component.openEmail(invoice);
+    component.sendEmail(invoice);
+    expect(component.emailAction()).toBe('new');
+    component.sendEmail(invoice);
+    expect(service['sendSriEmail']).toHaveBeenCalledTimes(1);
+    component.newEmail();
+    expect(service['sendSriEmail']).toHaveBeenCalledTimes(1);
+    component.emailTo = 'corrected@example.test';
+    component.sendEmail(invoice);
+    expect(component.emailAction()).toBe('blocked');
+    component.newEmail();
+    component.sendEmail(invoice);
+    expect(service['sendSriEmail']).toHaveBeenCalledTimes(2);
+    expect(service['sendSriEmail'].mock.calls[1][2].requestId).not.toBe(service['sendSriEmail'].mock.calls[0][2].requestId);
+    expect(service['sendSriEmail'].mock.calls[1][2].toEmail).toBe('corrected@example.test');
+  });
+
   it('preserves the composite key when invoice and credit note share the same id', () => {
     component.ngOnInit();
     expect(component.documents().map((document) => document.key)).toEqual(['invoice:7', 'credit-note:7']);
