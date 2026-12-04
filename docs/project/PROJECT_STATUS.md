@@ -2,11 +2,13 @@
 
 ## Código y publicación
 
-**Base de #185:** main remoto en [`3279c37a`](https://github.com/fhamann79/hfpos/commit/3279c37a876f48c0d401ef59823e77624507383d),
-documentación #186 integrada por [#187](https://github.com/fhamann79/hfpos/pull/187).
-[CI](https://github.com/fhamann79/hfpos/actions/runs/47210830869) y
-[Containers and recovery](https://github.com/fhamann79/hfpos/actions/runs/47210830550)
-SUCCESS para esa base, no para el trabajo de #185.
+**Integración fiscal de #185:** [PR #188](https://github.com/fhamann79/hfpos/pull/188)
+integrado en [`0592510`](https://github.com/fhamann79/hfpos/commit/0592510b7fa996e7f96d9054d412096e3171cb7e).
+[Validación humana reportada: 19/19 PASS](https://github.com/fhamann79/hfpos/pull/188#issuecomment-7394711114);
+[CI](https://github.com/fhamann79/hfpos/actions/runs/47221107835) y
+[Containers](https://github.com/fhamann79/hfpos/actions/runs/47221107823) del
+commit de integración. [Resiliencia fiscal](FISCAL_RESILIENCE.md) no publicada
+ni desplegada. La consolidación #186 se integró por [#187](https://github.com/fhamann79/hfpos/pull/187).
 
 **Base de publicación RC12:**
 [`7e9163f5a6dde6d2626898cf388bd4a6479c067c`](https://github.com/fhamann79/hfpos/commit/7e9163f5a6dde6d2626898cf388bd4a6479c067c),
@@ -54,9 +56,10 @@ todas las operaciones fiscales o cada versión posterior.
   código al incidente #183. El comprobante de #185 quedó conciliado según
   el issue; [tres ciclos delegados posteriores](https://github.com/fhamann79/hfpos/issues/185#issuecomment-7321716006)
   y apertura del detalle no reprodujeron la interferencia. El issue sigue
-  abierto; [se aprobó resiliencia acotada R3](FISCAL_RESILIENCE.md), no el
-  reenvío automático de recepción incierta. Pendientes publicación del PR,
-  revisión, CI y aceptación sintética pre-merge para #185.
+  abierto en observación por el origen del HTTP 500, no por falta de la
+  implementación R3. [#188](https://github.com/fhamann79/hfpos/pull/188) no
+  acredita un arreglo productivo ni habilita el reenvío automático de
+  recepciones inciertas.
 - Reconciliar señales de fiscal/caja/stock, respaldo/restauración y
   monitorización sin repetir evidencia válida por trámite. El [backlog](BACKLOG.md)
   distingue fricción, escalabilidad y riesgos sin decisión.
