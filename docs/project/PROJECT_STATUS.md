@@ -1,6 +1,14 @@
-# Estado verificable: 4 de diciembre de 2026
+# Estado verificable: 7 de diciembre de 2026
 
 ## Código y publicación
+
+**Integración de #190:** [PR #192](https://github.com/fhamann79/hfpos/pull/192)
+integrado en [`be1f7f5`](https://github.com/fhamann79/hfpos/commit/be1f7f5108903f3e4dfcee5daa713dfaa76909c6).
+[Acta del 07 dic](https://github.com/fhamann79/hfpos/issues/190#issuecomment-7486213533):
+aceptación humana R3, 1/1 correcto, [CI](https://github.com/fhamann79/hfpos/actions/runs/47847001151)
+y [Containers](https://github.com/fhamann79/hfpos/actions/runs/47847001099) exitosos.
+[Correo automático](INVOICE_EMAIL.md) apagado por defecto, sin retroactividad.
+No se publicó RC14 y no hubo cambios en producción por #190.
 
 **Integración fiscal de #185:** [PR #188](https://github.com/fhamann79/hfpos/pull/188)
 integrado en [`0592510`](https://github.com/fhamann79/hfpos/commit/0592510b7fa996e7f96d9054d412096e3171cb7e).

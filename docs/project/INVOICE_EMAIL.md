@@ -4,6 +4,12 @@
 R3 por persistencia, coordinación y aislamiento tenant. No modifica la decisión
 fiscal, ventas, stock, caja, permisos ni el ciclo de notas de crédito.
 
+**Estado (07 dic 2026):** #190 cerrado, [PR #192](https://github.com/fhamann79/hfpos/pull/192)
+integrado en `be1f7f5108903f3e4dfcee5daa713dfaa76909c6`. El
+[acta de cierre](https://github.com/fhamann79/hfpos/issues/190#issuecomment-7486213533)
+registra aceptación humana R3, ambas líneas PASS, 1/1 correcto, 0 errores y
+0 omitidos. No se publicó RC14 ni se desplegó el cambio en producción.
+
 - **Activación:** Configuración fiscal > Correo SMTP > Enviar automáticamente nuevas
   facturas autorizadas. Empieza apagada, aun con SMTP habilitado. Solo la primera
   autorización persistida mientras está activa crea un trabajo, incluso si la
@@ -45,7 +51,7 @@ fiscal, ventas, stock, caja, permisos ni el ciclo de notas de crédito.
   El frontend anterior puede hacer un primer envío manual, pero no confirmar
   un reenvío gestionado; esa operación requiere el frontend de #190.
 
-## Smoke pre-merge
+## Smoke sintético de aceptación (histórico)
 
 Ejecutar en PostgreSQL efímero con nombre `hfpos_test_*`, mediante
 `HF_POS_TEST_CONNECTION_STRING`. El harness **recrea y vacía** esa base;
@@ -62,8 +68,9 @@ transmisión al snapshot, con XML igual al firmado, PDF válido y contadores
 SMTP de loopback `DATA=1, ACK=1`. Para una tercera factura se corta la conexión
 después del cuerpo y antes de la respuesta final; el historial indica
 «Incierto». Los contadores quedan en `DATA=2, ACK=1` incluso después de una
-nueva pasada del worker y una solicitud manual. Aceptación humana pendiente
-(`VALIDADO OK`); este smoke no autoriza publicar, migrar ni desplegar en producción.
+nueva pasada del worker y una solicitud manual. La
+[aceptación humana del 07 dic](https://github.com/fhamann79/hfpos/pull/192#issuecomment-7485839813)
+registró `VALIDADO OK` para #192; no autoriza publicar, migrar ni desplegar en producción.
 
 ## Recuperación futura
 

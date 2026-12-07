@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Pos.Backend.Api.Core.DTOs;
@@ -107,7 +109,9 @@ public sealed class UsersPaginationTests(PostgresDatabaseFixture database) : IAs
         var controller = Controller(context, tenant);
         var page = await PageAsync(controller.Get());
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(page.Items[0]));
-        Assert.Equal(new[] { "CompanyId", "Email", "EmissionPointId", "EstablishmentId", "Id", "IsActive", "RoleCode", "RoleId", "RoleName", "Username" },
+        Assert.Equal(new[] { "CompanyId", "CompanyName", "CompanyRuc", "Email", "EmissionPointCode",
+                "EmissionPointId", "EmissionPointName", "EstablishmentCode", "EstablishmentId", "EstablishmentName",
+                "Id", "IsActive", "RoleCode", "RoleId", "RoleName", "Username" },
             json.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(n => n));
         var detail = Assert.IsType<UserDetailDto>(Assert.IsType<OkObjectResult>((await controller.GetById(tenant.UserId)).Result).Value);
         Assert.Equal(tenant.UserId, detail.Id);
@@ -127,11 +131,63 @@ public sealed class UsersPaginationTests(PostgresDatabaseFixture database) : IAs
         };
         context.Establishments.Add(establishment);
         await context.SaveChangesAsync();
+        var point = new EmissionPoint
+        {
+            EstablishmentId = establishment.Id, Code = "003", Name = "Synthetic second point",
+            IsActive = true, CreatedAt = DateTime.UtcNow
+        };
+        context.EmissionPoints.Add(point);
         var user = await context.Users.SingleAsync(u => u.Username == "user-001");
-        user.EstablishmentId = establishment.Id;
+        user.Establishment = establishment;
+        user.EmissionPoint = point;
         await context.SaveChangesAsync();
         var page = await PageAsync(Controller(context, tenant).Get(search: "user-001"));
-        Assert.Equal(establishment.Id, Assert.Single(page.Items).EstablishmentId);
+        var item = Assert.Single(page.Items);
+        Assert.Equal(establishment.Id, item.EstablishmentId);
+        Assert.Equal(point.Id, item.EmissionPointId);
+        Assert.Equal("002", item.EstablishmentCode);
+        Assert.Equal(establishment.Name, item.EstablishmentName);
+        Assert.Equal("003", item.EmissionPointCode);
+        Assert.Equal(point.Name, item.EmissionPointName);
+    }
+
+    [Fact]
+    public async Task Invalid_assignments_do_not_disclose_foreign_or_mismatched_context_labels()
+    {
+        var tenant = await SeedAsync();
+        var foreign = await TestDataBuilder.CreateTenantAsync(database, "foreign-context", 526, 0m);
+        await using var context = database.CreateDbContext();
+        var users = await context.Users.Where(u => u.CompanyId == tenant.CompanyId && u.Username.StartsWith("user-"))
+            .OrderBy(u => u.Username).ToListAsync();
+        var otherOwnEstablishment = new Establishment
+        {
+            CompanyId = tenant.CompanyId, Code = "002", Name = "Mismatched own establishment",
+            Address = "Synthetic address", IsActive = true, CreatedAt = DateTime.UtcNow
+        };
+        context.Establishments.Add(otherOwnEstablishment);
+        users[0].EstablishmentId = foreign.EstablishmentId;
+        users[0].EmissionPointId = foreign.EmissionPointId;
+        users[1].EmissionPointId = foreign.EmissionPointId;
+        users[2].Establishment = otherOwnEstablishment;
+        users[3].EstablishmentId = null;
+        await context.SaveChangesAsync();
+
+        var page = await PageAsync(Controller(context, tenant).Get(search: "user-"));
+        Assert.Equal(4, page.TotalItems);
+        Assert.All(page.Items, item =>
+        {
+            Assert.Equal(tenant.CompanyId, item.CompanyId);
+            Assert.Equal("Test company users-page", item.CompanyName);
+            Assert.Equal("1790000005231", item.CompanyRuc);
+            Assert.Null(item.EmissionPointCode);
+            Assert.Null(item.EmissionPointName);
+        });
+        Assert.Null(page.Items[0].EstablishmentCode);
+        Assert.Null(page.Items[0].EstablishmentName);
+        Assert.Equal("001", page.Items[1].EstablishmentCode);
+        Assert.Equal("002", page.Items[2].EstablishmentCode);
+        Assert.Null(page.Items[3].EstablishmentCode);
+        Assert.Null(page.Items[3].EstablishmentName);
     }
 
     private async Task<TestTenant> SeedAsync(int count = 4)
@@ -154,7 +210,17 @@ public sealed class UsersPaginationTests(PostgresDatabaseFixture database) : IAs
     }
 
     private static UsersController Controller(Pos.Backend.Api.Infrastructure.Data.PosDbContext context, TestTenant tenant)
-        => new(context, new StaticOperationalContextAccessor(tenant.OperationalContext), new TenantAdministrationGuard(context));
+        => new(context, new StaticOperationalContextAccessor(tenant.OperationalContext), new TenantAdministrationGuard(context),
+            new AllowLabelPolicies()) { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
+
+    private sealed class AllowLabelPolicies : IAuthorizationService
+    {
+        public Task<AuthorizationResult> AuthorizeAsync(System.Security.Claims.ClaimsPrincipal user,
+            object? resource, string policyName) => Task.FromResult(AuthorizationResult.Success());
+
+        public Task<AuthorizationResult> AuthorizeAsync(System.Security.Claims.ClaimsPrincipal user,
+            object? resource, IEnumerable<IAuthorizationRequirement> requirements) => throw new NotSupportedException();
+    }
 
     private static async Task<PagedResultDto<UserListDto>> PageAsync(Task<ActionResult<PagedResultDto<UserListDto>>> task)
         => Assert.IsType<PagedResultDto<UserListDto>>(Assert.IsType<OkObjectResult>((await task).Result).Value);

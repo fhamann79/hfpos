@@ -61,9 +61,9 @@
         <th>Username</th>
         <th>Email</th>
         <th>Role</th>
-        <th>CompanyId</th>
-        <th>EstablishmentId</th>
-        <th>EmissionPointId</th>
+        <th>Empresa</th>
+        <th>Establecimiento</th>
+        <th>Punto de emisión</th>
         <th>Estado</th>
         <th>Acciones</th>
       </tr>
@@ -75,9 +75,12 @@
         <td>{{ user.username }}</td>
         <td>{{ user.email }}</td>
         <td>{{ getRoleLabel(user) }}</td>
-        <td>{{ user.companyId }}</td>
-        <td>{{ user.establishmentId }}</td>
-        <td>{{ user.emissionPointId }}</td>
+        <td>
+          {{ user.companyName || 'No disponible' }}
+          @if (user.companyRuc; as ruc) { <br><small>RUC {{ ruc }}</small> }
+        </td>
+        <td>{{ user.establishmentCode && user.establishmentName ? user.establishmentCode + ' — ' + user.establishmentName : 'No disponible' }}</td>
+        <td>{{ user.emissionPointCode && user.emissionPointName ? user.emissionPointCode + ' — ' + user.emissionPointName : 'No disponible' }}</td>
         <td>
           <p-tag [severity]="user.isActive ? 'success' : 'danger'" [value]="user.isActive ? 'Activo' : 'Inactivo'"></p-tag>
         </td>

@@ -12,4 +12,10 @@ public class UserListDto
     public int CompanyId { get; set; }
     public int? EstablishmentId { get; set; }
     public int EmissionPointId { get; set; }
+    public string? CompanyName { get; set; }
+    public string? CompanyRuc { get; set; }
+    public string? EstablishmentCode { get; set; }
+    public string? EstablishmentName { get; set; }
+    public string? EmissionPointCode { get; set; }
+    public string? EmissionPointName { get; set; }
 }

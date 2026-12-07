@@ -8,7 +8,7 @@ public static class UserListQuery
 {
     public static async Task<PagedResultDto<UserListDto>> GetPageAsync(
         PosDbContext context, int companyId, int page, int pageSize,
-        string? search, bool? isActive, int? roleId)
+        string? search, bool? isActive, int? roleId, bool canReadStructure, bool canReadFiscal)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 200);
@@ -29,9 +29,13 @@ public static class UserListQuery
         IReadOnlyList<UserListDto> items = Array.Empty<UserListDto>();
         if (offset <= int.MaxValue)
         {
-            items = await query.OrderBy(user => user.Username).ThenBy(user => user.Id)
-                .Skip((int)offset).Take(pageSize)
-                .Select(user => new UserListDto
+            var users = query.OrderBy(user => user.Username).ThenBy(user => user.Id)
+                .Skip((int)offset).Take(pageSize);
+            items = await (from user in users
+                let showEstablishment = canReadStructure && user.Establishment != null
+                    && user.Establishment.CompanyId == companyId
+                let showPoint = showEstablishment && user.EmissionPoint.EstablishmentId == user.EstablishmentId
+                select new UserListDto
                 {
                     Id = user.Id,
                     Username = user.Username,
@@ -42,7 +46,15 @@ public static class UserListQuery
                     RoleName = user.Role.CompanyId == companyId ? user.Role.Name : "",
                     CompanyId = user.CompanyId,
                     EstablishmentId = user.EstablishmentId,
-                    EmissionPointId = user.EmissionPointId
+                    EmissionPointId = user.EmissionPointId,
+                    CompanyName = canReadFiscal
+                        ? (string.IsNullOrWhiteSpace(user.Company.TradeName) ? user.Company.Name : user.Company.TradeName)
+                        : (canReadStructure ? user.Company.Name : null),
+                    CompanyRuc = canReadFiscal ? user.Company.Ruc : null,
+                    EstablishmentCode = showEstablishment ? user.Establishment!.Code : null,
+                    EstablishmentName = showEstablishment ? user.Establishment!.Name : null,
+                    EmissionPointCode = showPoint ? user.EmissionPoint.Code : null,
+                    EmissionPointName = showPoint ? user.EmissionPoint.Name : null
                 }).ToListAsync();
         }
         return new PagedResultDto<UserListDto>

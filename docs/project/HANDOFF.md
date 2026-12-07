@@ -16,5 +16,14 @@
 #185 queda en observación por el origen no esclarecido del HTTP 500 de RC12,
 no por implementación pendiente del alcance R3. No automatizar reenvíos
 inciertos ni repetir pruebas fiscales reales. [#190](https://github.com/fhamann79/hfpos/issues/190)
-queda en backlog, sin activar. La autorización de corte RC13 no se extiende
-a nuevas operaciones R4 ni al siguiente desarrollo funcional.
+está cerrado: [#192](https://github.com/fhamann79/hfpos/pull/192) integrado y
+[aceptado en sintético el 07 dic](https://github.com/fhamann79/hfpos/issues/190#issuecomment-7486213533),
+sin despliegue. La autorización de corte RC13 no se extiende a nuevas
+operaciones R4.
+
+El [lote UX aprobado](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7486311537)
+se limita a recuperación fiscal y etiquetas de usuarios (#151). El listado
+conserva `AdminUsersRead`; muestra razón social y estructura con
+`OpStructureRead` (la misma política de las opciones de edición), y nombre
+comercial o razón social más RUC con `FiscalSettingsRead`. Las asignaciones
+no cambian y la falta de etiquetas no impide listar. No autoriza publicar RC14.

@@ -24,12 +24,15 @@ public class UsersController : ControllerBase
 
     private readonly IOperationalContextAccessor _operationalContext;
     private readonly TenantAdministrationGuard _administrationGuard;
+    private readonly IAuthorizationService _authorization;
 
-    public UsersController(PosDbContext context, IOperationalContextAccessor operationalContext, TenantAdministrationGuard administrationGuard)
+    public UsersController(PosDbContext context, IOperationalContextAccessor operationalContext,
+        TenantAdministrationGuard administrationGuard, IAuthorizationService authorization)
     {
         _context = context;
         _operationalContext = operationalContext;
         _administrationGuard = administrationGuard;
+        _authorization = authorization;
     }
 
     [HttpGet]
@@ -40,8 +43,10 @@ public class UsersController : ControllerBase
         [FromQuery] int? roleId = null)
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
+        var canReadStructure = (await _authorization.AuthorizeAsync(User, AppPermissions.OpStructureRead)).Succeeded;
+        var canReadFiscal = (await _authorization.AuthorizeAsync(User, AppPermissions.FiscalSettingsRead)).Succeeded;
         var users = await UserListQuery.GetPageAsync(
-            _context, tenant.CompanyId, page, pageSize, search, isActive, roleId);
+            _context, tenant.CompanyId, page, pageSize, search, isActive, roleId, canReadStructure, canReadFiscal);
 
         return Ok(users);
     }
