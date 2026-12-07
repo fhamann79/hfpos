@@ -1,11 +1,5 @@
 .permissions-content {
-  max-height: 60vh;
-  overflow: auto;
-  padding-right: 0.5rem;
-
-  &--loading {
-    opacity: 0.7;
-  }
+  min-width: 0;
 }
 
 .permission-group {
@@ -13,12 +7,13 @@
 
   h4 {
     margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    letter-spacing: 0;
   }
 }
-
 .permission-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: 0.5rem;
 }
 
@@ -26,28 +21,16 @@
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
   padding: 0.5rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 
   small {
     display: block;
-    color: var(--text-color-secondary);
+    color: #475569;
   }
-}
 
-:host ::ng-deep .permission-item--required .p-checkbox.p-disabled .p-checkbox-box {
-  background: #64748b;
-  border-color: #64748b;
-}
-
-:host ::ng-deep .permission-item--required .p-checkbox.p-disabled .p-checkbox-box .p-checkbox-icon {
-  color: #ffffff;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  .required-permission-label { font-weight: 650; }
 }

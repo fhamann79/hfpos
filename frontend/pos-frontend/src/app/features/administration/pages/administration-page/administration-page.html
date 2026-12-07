@@ -1,7 +1,6 @@
 <div class="administration-page">
   <header class="administration-page__header">
     <h2>Administración</h2>
-    <p>Gestiona usuarios, roles y permisos con control de acceso por permisos del backend.</p>
   </header>
 
   @if (canReadUsers() || canReadRoles()) {
@@ -11,7 +10,7 @@
           <p-tab value="0">Usuarios</p-tab>
         }
         @if (canReadRoles()) {
-          <p-tab value="1">Roles y Permisos</p-tab>
+          <p-tab value="1">Roles y permisos</p-tab>
         }
       </p-tablist>
       <p-tabpanels>
@@ -32,5 +31,9 @@
   }
 </div>
 
-<p-toast></p-toast>
-<p-confirmdialog></p-confirmdialog>
+<p-toast [pt]="{ closeButton: { 'aria-label': 'Cerrar notificación' } }"></p-toast>
+<p-confirmdialog
+  styleClass="administration-dialog"
+  closeAriaLabel="Cerrar confirmación"
+  defaultFocus="reject"
+></p-confirmdialog>

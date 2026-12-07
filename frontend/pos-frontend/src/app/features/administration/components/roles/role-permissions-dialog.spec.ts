@@ -34,6 +34,9 @@ describe('RolePermissionsDialog ADMIN recoverability', () => {
     const component = fixture.componentInstance;
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('ADMIN debe conservar');
+    expect(element.textContent).toContain('ADMIN_ROLES_READ');
+    expect(element.textContent).toContain('Consultar roles y permisos');
+    expect(element.textContent).toContain('Obligatorio para ADMIN');
     expect((element.querySelector('#perm-1') as HTMLInputElement).disabled).toBe(true);
     expect((element.querySelector('#perm-2') as HTMLInputElement).disabled).toBe(true);
     expect((element.querySelector('#perm-1') as HTMLInputElement).checked).toBe(true);

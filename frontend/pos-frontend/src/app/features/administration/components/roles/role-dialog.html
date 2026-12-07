@@ -2,26 +2,30 @@
   [header]="isEditMode ? 'Editar rol' : 'Nuevo rol'"
   [visible]="visible"
   [modal]="true"
+  styleClass="administration-dialog"
+  closeAriaLabel="Cerrar formulario de rol"
   [style]="{ width: '32rem' }"
   [draggable]="false"
   [resizable]="false"
   (visibleChange)="visibleChange.emit($event)"
   (onHide)="hide()"
 >
-  <form class="role-form" [formGroup]="form" (ngSubmit)="save()">
+  <form class="administration-form" [formGroup]="form" (ngSubmit)="save()">
     <div class="field-grid">
-      <label for="code">Code</label>
-      <input id="code" type="text" pInputText formControlName="code" />
+      <label for="code">Código</label>
+      <input id="code" type="text" pInputText formControlName="code"
+        [attr.aria-describedby]="form.controls.code.invalid && form.controls.code.touched ? 'admin-role-code-error' : null" />
       @if (form.controls.code.invalid && form.controls.code.touched) {
-        <small class="p-error">Code es obligatorio.</small>
+        <small id="admin-role-code-error" class="p-error">El código es obligatorio.</small>
       }
     </div>
 
     <div class="field-grid">
-      <label for="name">Name</label>
-      <input id="name" type="text" pInputText formControlName="name" />
+      <label for="name">Nombre</label>
+      <input id="name" type="text" pInputText formControlName="name"
+        [attr.aria-describedby]="form.controls.name.invalid && form.controls.name.touched ? 'admin-role-name-error' : null" />
       @if (form.controls.name.invalid && form.controls.name.touched) {
-        <small class="p-error">Name es obligatorio.</small>
+        <small id="admin-role-name-error" class="p-error">El nombre es obligatorio.</small>
       }
     </div>
 

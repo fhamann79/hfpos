@@ -11,6 +11,7 @@ import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { resolveHttpErrorMessage } from '../../../../core/utils/http-error-normalizer';
 import { Role } from '../../models/role.model';
+import { administrationTablePresentation } from '../administration-table-presentation';
 import { RoleService } from '../../services/role.service';
 import { RoleDialog, RoleDialogSubmit } from './role-dialog';
 import { RolePermissionsDialog, RolePermissionsDialogSubmit } from './role-permissions-dialog';
@@ -31,9 +32,9 @@ import { RolePermissionsDialog, RolePermissionsDialogSubmit } from './role-permi
     RolePermissionsDialog,
   ],
   templateUrl: './roles-table.html',
-  styleUrl: './roles-table.scss',
 })
 export class RolesTable implements OnInit {
+  readonly tablePresentation = administrationTablePresentation('Roles');
   @Input() canWrite = false;
 
   private readonly roleService = inject(RoleService);

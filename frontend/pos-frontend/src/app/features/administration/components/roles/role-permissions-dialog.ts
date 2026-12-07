@@ -40,6 +40,41 @@ export class RolePermissionsDialog implements OnChanges {
   readonly loading = signal(false);
   readonly errorMessage = signal('');
   readonly permissions = signal<RolePermission[]>([]);
+  readonly groupLabels: Readonly<Record<string, string>> = {
+    AUTH_PROBE: 'Comprobación de acceso',
+    CATALOG_CATEGORIES: 'Categorías',
+    CATALOG_PRODUCTS: 'Productos',
+    CATALOG: 'Catálogo',
+    OP_STRUCTURE: 'Estructura operativa',
+    ADMIN_USERS: 'Usuarios',
+    ADMIN_ROLES: 'Roles',
+    USERS: 'Recuperación de usuarios',
+    CASH: 'Caja',
+    CUSTOMERS: 'Clientes',
+    FISCAL: 'Configuración fiscal',
+    INVENTORY: 'Inventario',
+    PURCHASES: 'Compras',
+    SRI: 'Documentos electrónicos',
+    SUPPLIERS: 'Proveedores',
+    POS: 'Punto de venta',
+    REPORTS: 'Reportes',
+    OTROS: 'Otros',
+  };
+
+  readonly permissionDescriptions: Readonly<Record<string, string>> = {
+    [PERMISSIONS.catalogCategoriesRead]: 'Consultar categorías',
+    [PERMISSIONS.catalogCategoriesWrite]: 'Administrar categorías',
+    [PERMISSIONS.catalogProductsRead]: 'Consultar productos',
+    [PERMISSIONS.catalogProductsWrite]: 'Administrar productos',
+    [PERMISSIONS.catalogProductPricesBatch]: 'Actualizar precios del catálogo por lotes',
+    [PERMISSIONS.operationalStructureRead]: 'Consultar la estructura operativa',
+    [PERMISSIONS.operationalStructureWrite]: 'Administrar la estructura operativa',
+    [PERMISSIONS.adminUsersRead]: 'Consultar usuarios',
+    [PERMISSIONS.adminUsersWrite]: 'Administrar usuarios',
+    [PERMISSIONS.adminRolesRead]: 'Consultar roles y permisos',
+    [PERMISSIONS.adminRolesWrite]: 'Administrar roles y permisos',
+    [PERMISSIONS.usersRecoveryManage]: 'Gestionar la recuperación asistida de usuarios',
+  };
 
   readonly groupedPermissions = computed<PermissionGroup[]>(() => {
     const groups = new Map<string, RolePermission[]>();

@@ -2,7 +2,6 @@
   <p-toolbar styleClass="administration-toolbar">
     <ng-template #start>
       <div class="table-search">
-        <i class="pi pi-search"></i>
         <input
           pInputText
           type="text"
@@ -12,10 +11,12 @@
           aria-label="Buscar roles"
         />
       </div>
+      <p-button label="Limpiar filtros" icon="pi pi-filter-slash" severity="secondary" [text]="true"
+        (onClick)="globalFilter = ''; dt.filterGlobal('', 'contains')"></p-button>
     </ng-template>
     @if (canWrite) {
       <ng-template #end>
-        <p-button label="Nuevo Rol" icon="pi pi-plus" (onClick)="openCreateDialog()"></p-button>
+        <p-button label="Nuevo rol" icon="pi pi-plus" (onClick)="openCreateDialog()"></p-button>
       </ng-template>
     }
   </p-toolbar>
@@ -24,38 +25,34 @@
     <p-message severity="error" [text]="errorMessage()"></p-message>
   }
 
+  @if (loading()) {
+    <p class="administration-loading" role="status">Cargando roles…</p>
+  }
   <p-table
     #dt
+    class="administration-roles-table"
+    [pt]="tablePresentation"
+    [attr.aria-busy]="loading()"
     [value]="roles()"
     [loading]="loading()"
     [paginator]="true"
     [rows]="10"
     [rowsPerPageOptions]="[10, 25, 50]"
+    [showCurrentPageReport]="true"
+    currentPageReportTemplate="{first}–{last} de {totalRecords}"
+    paginatorLocale="es-EC"
     [globalFilterFields]="['id', 'code', 'name', 'permissionsCount', 'isActive']"
     [sortMode]="'multiple'"
     responsiveLayout="scroll"
-    [tableStyle]="{ 'min-width': '60rem' }"
   >
-    <ng-template pTemplate="caption">
-      <div class="caption-actions">
-        <p-button
-          label="Limpiar"
-          icon="pi pi-filter-slash"
-          severity="secondary"
-          [outlined]="true"
-          (onClick)="globalFilter = ''; dt.filterGlobal('', 'contains')"
-        ></p-button>
-      </div>
-    </ng-template>
-
     <ng-template pTemplate="header">
       <tr>
-        <th pSortableColumn="id">Id <p-sortIcon field="id"></p-sortIcon></th>
-        <th pSortableColumn="code">Code <p-sortIcon field="code"></p-sortIcon></th>
-        <th pSortableColumn="name">Name <p-sortIcon field="name"></p-sortIcon></th>
-        <th pSortableColumn="isActive">Estado <p-sortIcon field="isActive"></p-sortIcon></th>
-        <th pSortableColumn="permissionsCount">PermissionsCount <p-sortIcon field="permissionsCount"></p-sortIcon></th>
-        <th>Acciones</th>
+        <th scope="col" pSortableColumn="id">ID <p-sortIcon field="id"></p-sortIcon></th>
+        <th scope="col" pSortableColumn="code">Código <p-sortIcon field="code"></p-sortIcon></th>
+        <th scope="col" pSortableColumn="name">Nombre <p-sortIcon field="name"></p-sortIcon></th>
+        <th scope="col" pSortableColumn="isActive">Estado <p-sortIcon field="isActive"></p-sortIcon></th>
+        <th scope="col" pSortableColumn="permissionsCount">Permisos <p-sortIcon field="permissionsCount"></p-sortIcon></th>
+        <th scope="col">Acciones</th>
       </tr>
     </ng-template>
 
@@ -71,18 +68,21 @@
         <td>
           @if (canWrite) {
             <div class="actions">
-              <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="openEditDialog(role)"></p-button>
+              <p-button icon="pi pi-pencil" ariaLabel="Editar rol" title="Editar rol"
+                [text]="true" (onClick)="openEditDialog(role)"></p-button>
               <p-button
                 icon="pi pi-shield"
                 severity="secondary"
-                [rounded]="true"
+                ariaLabel="Administrar permisos"
+                title="Administrar permisos"
                 [text]="true"
                 (onClick)="openPermissionsDialog(role)"
               ></p-button>
               <p-button
                 icon="pi pi-trash"
                 severity="danger"
-                [rounded]="true"
+                ariaLabel="Eliminar rol"
+                title="Eliminar rol"
                 [text]="true"
                 (onClick)="confirmDelete(role)"
               ></p-button>
@@ -97,12 +97,9 @@
     <ng-template pTemplate="emptymessage">
       <tr>
         <td colspan="6">
-          <div class="empty-state">
-            <span>No hay roles registrados.</span>
-            @if (canWrite) {
-              <p-button label="Crear" icon="pi pi-plus" (onClick)="openCreateDialog()"></p-button>
-            }
-          </div>
+          @if (!loading() && !errorMessage()) {
+            <div class="empty-state">No se encontraron roles.</div>
+          }
         </td>
       </tr>
     </ng-template>

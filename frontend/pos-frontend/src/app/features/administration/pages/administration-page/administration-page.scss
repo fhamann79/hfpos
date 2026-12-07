@@ -1,17 +1,278 @@
- .administration-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+// PrimeNG renders the controls itself. Keep these fallbacks under the admin host
+// or the explicit overlay class, even if a dialog is appended elsewhere.
+@media (max-width: 900px) {
+  .app-shell:has(app-administration-page) > .sidebar {
+    position: static;
+    min-width: 0;
+    padding-block: 0.65rem;
 
-  &__header {
-    h2 {
-      margin: 0;
-      font-size: 1.75rem;
+    .sidebar__brand { padding-bottom: 0.5rem; }
+    .sidebar__nav {
+      flex-direction: row;
+      overflow-x: auto;
+      padding: 0.2rem;
     }
-
-    p {
-      margin: 0.25rem 0 0;
-      color: var(--text-color-secondary);
-    }
+    .nav-item { flex: 0 0 auto; width: auto; white-space: nowrap; }
   }
+}
+
+app-administration-page {
+  display: block;
+  min-inline-size: 0;
+  container-type: inline-size;
+
+  .administration-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .administration-page__header h2 {
+    font-size: 1.5rem;
+    letter-spacing: 0;
+  }
+
+  .p-tablist .p-tablist-tab-list {
+    display: flex;
+    flex-wrap: wrap;
+    border: 0;
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  .p-tab {
+    min-block-size: 2.75rem;
+    padding: 0.55rem 0.85rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover { background: #f1f5f9; }
+    &.p-tab-active { color: #3730a3; border-bottom-color: var(--app-accent); }
+  }
+
+  .p-tablist-active-bar { display: none; }
+  .p-tabpanels { padding-top: 1rem; min-width: 0; }
+
+  .administration-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .administration-toolbar,
+  .p-toolbar-start,
+  .p-toolbar-end,
+  .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .administration-toolbar { justify-content: space-between; }
+  .table-search { flex: 0 1 12rem; min-width: 0; }
+  .p-toolbar-start p-select { max-width: min(12rem, 100%); }
+  .actions { flex-wrap: nowrap; gap: 0.25rem; }
+  .administration-recovery-action { display: block; margin-bottom: 0.25rem; }
+  .administration-users-table td:last-child { min-width: 13.5rem; }
+  .p-tablist .p-tablist-viewport { overflow: visible; }
+
+  p-table { display: block; position: relative; min-width: 0; }
+
+  .p-datatable-table-container {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--app-border);
+    border-radius: 6px;
+  }
+
+  .administration-section .p-datatable-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+
+    th, td {
+      padding: 0.65rem 0.7rem;
+      text-align: start;
+      border: 0;
+      border-bottom: 1px solid var(--app-border);
+    }
+
+    th { background: #f1f5f9; color: #334155; font-weight: 650; }
+    td { vertical-align: middle; overflow-wrap: anywhere; }
+    td small { color: #475569; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover, tbody tr:focus-within { background: #f8fafc; }
+    [pSortableColumn] { cursor: pointer; }
+    [pSortableColumn]:hover { background: #e2e8f0; }
+    p-sorticon { display: inline-flex; margin-inline-start: 0.2rem; color: #475569; }
+    .p-datatable-sort-badge { margin-inline-start: 0.2rem; font-size: 0.75rem; }
+  }
+
+  .administration-users-table .p-datatable-table { min-width: 62rem; }
+  .administration-roles-table .p-datatable-table { min-width: 35rem; }
+  .empty-state { padding-block: 0.65rem; color: #475569; }
+
+  @container (max-width: 62rem) {
+    .administration-users-table .p-datatable-table-container { max-height: 50svh; }
+    .administration-users-table .p-datatable-thead { top: 0; z-index: 1; }
+  }
+
+  @container (max-width: 35rem) {
+    .administration-roles-table .p-datatable-table-container { max-height: 50svh; }
+    .administration-roles-table .p-datatable-thead { top: 0; z-index: 1; }
+  }
+
+  .p-datatable-mask.p-overlay-mask {
+    background: rgb(255 255 255 / 72%) !important;
+    backdrop-filter: none;
+  }
+
+  .p-paginator,
+  .p-paginator-pages {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .p-paginator {
+    justify-content: center;
+    padding-block: 0.6rem;
+    font-size: 0.875rem;
+
+    .p-paginator-current { margin-inline: 0.4rem; color: #475569; }
+    button[aria-current='page'] { background: #e0e7ff; color: #312e81; }
+  }
+
+  .p-tag {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .p-tag-success { background: #dcfce7; color: #166534; }
+  .p-tag-danger { background: #fee2e2; color: #991b1b; }
+
+  .p-toast {
+    max-width: calc(100vw - 2.5rem);
+    .p-toast-message-content { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.75rem; }
+    .p-toast-message-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .p-toast-summary { font-weight: 650; }
+    .p-toast-detail { margin-top: 0.2rem; }
+  }
+
+  @container (max-width: 30rem) {
+    .table-search { flex-basis: 100%; }
+    .p-paginator-current { flex-basis: 100%; text-align: center; }
+  }
+}
+
+:is(app-administration-page, .administration-dialog) {
+  .p-inputtext {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid #8291a5;
+    border-radius: 6px;
+    background: var(--app-surface);
+    color: var(--app-text);
+    font: inherit;
+
+    &::placeholder { color: #475569; }
+    &[readonly] { background: #f1f5f9; }
+    &.ng-invalid.ng-touched { border-color: #b91c1c; }
+  }
+
+  .p-select { border-color: #8291a5 !important; border-radius: 6px; }
+  .p-select.p-disabled { opacity: 1; background: #f1f5f9 !important; }
+  .p-select .p-select-label { padding: 0.5rem 0.65rem; }
+  .p-select-label.p-placeholder { color: #475569 !important; }
+  .p-select-clear-icon { margin-inline-start: 0.5rem; flex: none; }
+  .p-select-option { overflow-wrap: anywhere; }
+
+  .p-button,
+  .p-paginator button,
+  .p-toast-close-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0.45rem 0.7rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: var(--app-accent);
+    color: #fff;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: #3730a3; }
+    &:disabled { opacity: 0.6; cursor: default; }
+  }
+
+  .p-button-icon-only,
+  .p-paginator button,
+  .p-toast-close-button { min-width: 2.5rem; padding-inline: 0.4rem; }
+
+  .actions .p-button-icon-only { min-width: 2.125rem; }
+  .actions .p-button-label { white-space: nowrap; }
+
+  .p-button-outlined,
+  .p-button-text,
+  .p-dialog-close-button,
+  .p-confirmdialog-reject-button,
+  .p-paginator button,
+  .p-toast-close-button {
+    background: transparent;
+    color: #334155;
+
+    &:hover:not(:disabled) { background: #eef2ff; color: #312e81; }
+  }
+
+  .p-button-outlined,
+  .p-confirmdialog-reject-button { border-color: #8291a5; }
+  .p-button-danger.p-button-text { color: #b91c1c; }
+  .p-button-danger.p-button-text:hover:not(:disabled) { background: #fee2e2; color: #991b1b; }
+  .p-button-danger:not(.p-button-text) {
+    background: #b91c1c;
+    &:hover:not(:disabled) { background: #991b1b; }
+  }
+
+  :is(button, input, [tabindex]):focus-visible,
+  .p-checkbox-input:focus-visible + .p-checkbox-box {
+    outline: 2px solid #3730a3;
+    outline-offset: 2px;
+  }
+
+  .p-datatable-table-container:focus-visible,
+  th:focus-visible,
+  .p-select [role='combobox']:focus-visible { outline-offset: -2px; }
+
+  .p-message {
+    display: block;
+    margin-bottom: 0.4rem;
+    border-inline-start: 3px solid #2563eb !important;
+    overflow-wrap: anywhere;
+  }
+
+  .p-message-content { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.65rem 0.75rem; }
+  .p-message-error { border-inline-start-color: #b91c1c !important; background: #fef2f2 !important; }
+  .p-message-warn { border-inline-start-color: #a16207 !important; background: #fefce8 !important; }
+  .p-message-success { border-inline-start-color: #15803d !important; background: #f0fdf4 !important; }
+  .administration-loading { margin: 0; padding-block: 0.25rem; color: #475569; font-size: 0.875rem; }
+  .text-muted { color: #475569; }
 }

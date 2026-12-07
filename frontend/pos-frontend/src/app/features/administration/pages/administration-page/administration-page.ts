@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, ViewEncapsulation, computed, inject } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { MessageModule } from 'primeng/message';
@@ -15,7 +15,8 @@ import { UsersTable } from '../../components/users/users-table';
   imports: [TabsModule, ToastModule, ConfirmDialogModule, MessageModule, UsersTable, RolesTable],
   providers: [MessageService, ConfirmationService],
   templateUrl: './administration-page.html',
-  styleUrl: './administration-page.scss',
+  styleUrls: ['./administration-page.scss', './administration-dialogs.scss'],
+  encapsulation: ViewEncapsulation.None,
 })
 export class AdministrationPage {
   private readonly permissionService = inject(PermissionService);

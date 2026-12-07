@@ -13,13 +13,13 @@ import { PasswordRecoveryApi, RecoveryStatus } from '../../../core/services/pass
   selector: 'app-recovery-dialog', standalone: true,
   imports: [CommonModule, ReactiveFormsModule, ButtonModule, CheckboxModule, DialogModule, InputTextModule, MessageModule],
   template: `<p-dialog header="Recuperaci\u00f3n asistida" [visible]="visible" (visibleChange)="close()" [modal]="true"
-    [closable]="!busy()" [closeOnEscape]="!busy()" [style]="{width: '520px', maxWidth: '96vw'}">
+    [closable]="!busy()" [closeOnEscape]="!busy()" [closeAriaLabel]="closeAriaLabel" [style]="{width: '520px', maxWidth: '96vw'}">
     <p><strong>{{ username }}</strong></p>
     <form class="recovery-form" [formGroup]="form" (ngSubmit)="issue()">
       <label for="recovery-reason">Motivo</label><input id="recovery-reason" pInputText formControlName="reason" maxlength="500" />
       <label for="recovery-delivery">Referencia del canal acreditado</label><input id="recovery-delivery" pInputText formControlName="deliveryReference" maxlength="500" />
       <label class="identity"><p-checkbox inputId="identity-confirmed" formControlName="identityConfirmed" [binary]="true" />
-        <span>Verifiqu\u00e9 la identidad mediante un procedimiento previamente acreditado. El email guardado no es prueba de identidad.</span></label>
+        <span>{{ identityNotice }}</span></label>
       @if (platform) {
         <label for="recovery-current">Tu contrase\u00f1a actual</label><input id="recovery-current" pInputText type="password" formControlName="currentPassword" autocomplete="current-password" maxlength="256" />
       }
@@ -48,6 +48,8 @@ import { PasswordRecoveryApi, RecoveryStatus } from '../../../core/services/pass
 })
 export class RecoveryDialog implements OnChanges, OnDestroy {
   @Input() visible = false; @Input() platform = false; @Input() userId = 0; @Input() username = '';
+  @Input() identityNotice = 'Verifiqu\u00e9 la identidad mediante un procedimiento previamente acreditado. El email guardado no es prueba de identidad.';
+  @Input() closeAriaLabel?: string;
   @Output() visibleChange = new EventEmitter<boolean>();
   private readonly api = inject(PasswordRecoveryApi);
   readonly form = inject(FormBuilder).nonNullable.group({ reason: ['', [Validators.required, Validators.maxLength(500)]],
