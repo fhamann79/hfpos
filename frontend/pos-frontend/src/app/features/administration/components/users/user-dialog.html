@@ -43,9 +43,10 @@
     }
 
     <div class="field-grid">
-      <label for="role">Rol</label>
+      <label id="admin-role-label" for="role">Rol</label>
       <p-select
         inputId="role"
+        ariaLabelledBy="admin-role-label"
         [options]="roles()"
         optionLabel="name"
         optionValue="id"
@@ -56,9 +57,10 @@
     </div>
 
     <div class="field-grid">
-      <label for="establishment">Establecimiento</label>
+      <label id="admin-establishment-label" for="establishment">Establecimiento</label>
       <p-select
         inputId="establishment"
+        ariaLabelledBy="admin-establishment-label"
         [options]="establishmentOptions()"
         optionLabel="label"
         optionValue="id"
@@ -70,9 +72,10 @@
     </div>
 
     <div class="field-grid">
-      <label for="emissionPoint">Punto de emisión</label>
+      <label id="admin-emission-point-label" for="emissionPoint">Punto de emisión</label>
       <p-select
         inputId="emissionPoint"
+        ariaLabelledBy="admin-emission-point-label"
         [options]="emissionPointOptions()"
         optionLabel="label"
         optionValue="id"

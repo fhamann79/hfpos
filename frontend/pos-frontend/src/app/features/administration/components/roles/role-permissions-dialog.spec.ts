@@ -79,4 +79,28 @@ describe('RolePermissionsDialog ADMIN recoverability', () => {
     component.save();
     expect(emitted[0]).toEqual([1, 2]);
   });
+
+  it('puts human labels before exact codes and keeps code-only fallbacks', async () => {
+    const fixture = TestBed.createComponent(RolePermissionsDialog);
+    fixture.componentRef.setInput('role', otherRole);
+    fixture.componentRef.setInput('visible', true);
+    fixture.detectChanges();
+    fixture.componentInstance.permissions.set([
+      { permissionId: 4, code: 'CASH_SESSIONS_READ', description: 'CASH_SESSIONS_READ', assigned: false },
+      { permissionId: 5, code: 'CUSTOM_READ', description: '  Consultar configuración local  ', assigned: false },
+      { permissionId: 6, code: 'CUSTOM_EMPTY', description: '   ', assigned: false },
+      { permissionId: 7, code: 'CUSTOM_LEGACY', description: 'CUSTOM_LEGACY', assigned: false },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const text = (id: number) => Array.from(
+      element.querySelectorAll(`label[for="perm-${id}"] strong, label[for="perm-${id}"] small`),
+      node => node.textContent.trim(),
+    );
+    expect(text(4)).toEqual(['Consultar sesiones de caja', 'CASH_SESSIONS_READ']);
+    expect(text(5)).toEqual(['Consultar configuración local', 'CUSTOM_READ']);
+    expect(text(6)).toEqual(['CUSTOM_EMPTY']);
+    expect(text(7)).toEqual(['CUSTOM_LEGACY']);
+  });
 });

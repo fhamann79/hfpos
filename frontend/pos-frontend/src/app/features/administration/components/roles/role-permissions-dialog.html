@@ -35,9 +35,11 @@
                 (ngModelChange)="togglePermission(permission.permissionId, $event)"
               ></p-checkbox>
               <div>
-                <strong>{{ permission.code }}</strong>
-                @if (permissionDescriptions[permission.code] || permission.description !== permission.code) {
-                  <small>{{ permissionDescriptions[permission.code] || permission.description }}</small>
+                @if (permissionTitle(permission); as title) {
+                  <strong>{{ title }}</strong>
+                  <small>{{ permission.code }}</small>
+                } @else {
+                  <strong>{{ permission.code }}</strong>
                 }
                 @if (isRequiredAdminPermission(permission)) {
                   <small class="required-permission-label">Obligatorio para ADMIN</small>

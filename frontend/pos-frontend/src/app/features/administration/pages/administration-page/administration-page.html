@@ -34,6 +34,6 @@
 <p-toast [pt]="{ closeButton: { 'aria-label': 'Cerrar notificación' } }"></p-toast>
 <p-confirmdialog
   styleClass="administration-dialog"
-  closeAriaLabel="Cerrar confirmación"
+  [pt]="{ pcCloseButton: { root: { 'aria-label': 'Cerrar confirmación' } } }"
   defaultFocus="reject"
 ></p-confirmdialog>
