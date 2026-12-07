@@ -49,6 +49,7 @@ export interface UpdateCompanyBrandingRequest {
 export type CompanyEmailEncryptionMode = 'None' | 'StartTls' | 'SslOnConnect';
 
 export interface CompanyEmailSettings {
+  automaticInvoiceEmailEnabled: boolean;
   companyId: number;
   isEnabled: boolean;
   smtpHost: string | null;
@@ -65,6 +66,7 @@ export interface CompanyEmailSettings {
 }
 
 export interface UpdateCompanyEmailSettings {
+  automaticInvoiceEmailEnabled?: boolean;
   isEnabled: boolean;
   smtpHost: string | null;
   smtpPort: number;

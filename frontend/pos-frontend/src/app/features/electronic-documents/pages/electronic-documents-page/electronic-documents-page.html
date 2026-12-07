@@ -415,14 +415,25 @@
     <ng-template pTemplate="header"><tr><th>Fecha</th><th>Destinatario</th><th>Copia</th><th>Asunto</th><th>Estado</th><th>Error</th></tr></ng-template>
     <ng-template pTemplate="body" let-delivery><tr>
       <td>{{ formatDateTime(delivery.sentAt || delivery.createdAt) }}</td>
-      <td>{{ delivery.toEmail }}</td>
+      <td>{{ delivery.toEmail || '-' }}</td>
       <td>{{ delivery.ccEmail || '-' }}</td>
       <td class="wrap-cell">{{ delivery.subject }}</td>
-      <td><p-tag [value]="deliveryStatusLabel(delivery)" [severity]="deliveryStatusSeverity(delivery)"></p-tag></td>
-      <td class="wrap-cell">{{ delivery.errorMessage || delivery.errorCode || '-' }}</td>
+      <td>
+        <p-tag [value]="deliveryStatusLabel(delivery)" [severity]="deliveryStatusSeverity(delivery)"></p-tag>
+        @if (delivery.saleId != null) {
+          <div><small>{{ delivery.isAutomatic ? 'Automático' : 'Manual' }}</small></div>
+        }
+      </td>
+      <td class="wrap-cell">{{ deliveryDetail(delivery) }}</td>
     </tr></ng-template>
     <ng-template pTemplate="emptymessage"><tr><td colspan="6" class="empty-state">No existen envíos registrados.</td></tr></ng-template>
   </p-table>
+  <ng-template pTemplate="footer">
+    @if (selectedDocument(); as document) {
+      <p-button label="Refrescar" icon="pi pi-refresh" severity="secondary" [outlined]="true"
+        [loading]="deliveriesLoading()" (onClick)="openDeliveries(document)" />
+    }
+  </ng-template>
 </p-dialog>
 
 <p-dialog
@@ -434,18 +445,31 @@
   (visibleChange)="emailVisible.set($event)"
 >
   @if (emailError()) { <p-message severity="error" [text]="emailError()"></p-message> }
+  @if (selectedDocument()?.kind === ElectronicDocumentKind.Invoice) {
+    <p-message severity="info"
+      text="Un envío manual aceptado o incierto omite el automático pendiente, aunque vaya a otro correo."></p-message>
+  }
   <div class="email-form">
-    <label><span>Destinatario</span><input pInputText type="email" maxlength="320" [(ngModel)]="emailTo" [class.ng-invalid]="emailToInvalid()" /></label>
+    <label><span>Destinatario</span><input pInputText type="email" maxlength="320" [(ngModel)]="emailTo"
+      [disabled]="emailSending() || emailAction() !== 'draft'" [class.ng-invalid]="emailToInvalid()" /></label>
     @if (emailToInvalid()) { <small class="field-error">Ingresa un email válido.</small> }
-    <label><span>Copia</span><input pInputText type="email" maxlength="320" [(ngModel)]="emailCc" [class.ng-invalid]="emailCcInvalid()" /></label>
+    <label><span>Copia</span><input pInputText type="email" maxlength="320" [(ngModel)]="emailCc"
+      [disabled]="emailSending() || emailAction() !== 'draft'" [class.ng-invalid]="emailCcInvalid()" /></label>
     @if (emailCcInvalid()) { <small class="field-error">Ingresa un email válido.</small> }
-    <label><span>Asunto opcional</span><input pInputText maxlength="180" [(ngModel)]="emailSubject" /></label>
-    <label><span>Mensaje opcional</span><textarea pTextarea rows="4" [(ngModel)]="emailMessage"></textarea></label>
+    <label><span>Asunto opcional</span><input pInputText maxlength="180" [(ngModel)]="emailSubject"
+      [disabled]="emailSending() || emailAction() !== 'draft'" /></label>
+    <label><span>Mensaje opcional</span><textarea pTextarea rows="4" [(ngModel)]="emailMessage"
+      [disabled]="emailSending() || emailAction() !== 'draft'"></textarea></label>
   </div>
   <ng-template pTemplate="footer">
     <button pButton type="button" label="Cancelar" severity="secondary" [text]="true" [disabled]="emailSending()" (click)="emailVisible.set(false)"></button>
     @if (selectedDocument(); as document) {
-      <button pButton type="button" icon="pi pi-send" label="Enviar" [loading]="emailSending()" (click)="sendEmail(document)"></button>
+      @if (emailAction() === 'new') {
+        <button pButton type="button" label="Preparar nuevo envío" (click)="newEmail()"></button>
+      } @else if (emailAction() !== 'blocked') {
+        <button pButton type="button" icon="pi pi-send" [label]="emailSubmitLabel(emailAction())"
+          [loading]="emailSending()" (click)="sendEmail(document)"></button>
+      }
     }
   </ng-template>
 </p-dialog>

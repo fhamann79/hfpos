@@ -360,6 +360,20 @@
                     }
                   </label>
 
+                  <div class="switch-field field-wide">
+                    <strong>Enviar automáticamente nuevas facturas autorizadas</strong>
+                    <label class="app-boolean-switch">
+                      <input type="checkbox" formControlName="automaticInvoiceEmailEnabled"
+                        aria-label="Enviar automáticamente nuevas facturas autorizadas" />
+                      <span class="app-boolean-switch__track">
+                        <span class="app-boolean-switch__thumb"></span>
+                      </span>
+                      <span class="app-boolean-switch__state">
+                        {{ emailForm.controls.automaticInvoiceEmailEnabled.value ? 'Activo' : 'Inactivo' }}
+                      </span>
+                    </label>
+                  </div>
+
                   <label class="field">
                     <span>Puerto</span>
                     <p-inputnumber formControlName="smtpPort" [min]="1" [max]="65535" [useGrouping]="false"></p-inputnumber>

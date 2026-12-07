@@ -7,7 +7,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
 import { CreditNote } from '../../../credit-notes/models/credit-note.model';
-import { SendSaleInvoiceEmailRequest } from '../../models/sale-invoice-email.model';
+import { InvoiceEmailAction, SendSaleInvoiceEmailRequest, invoiceEmailSubmitLabel } from '../../models/sale-invoice-email.model';
 import { Sale } from '../../models/sale.model';
 
 @Component({
@@ -22,15 +22,22 @@ export class SaleInvoiceEmailDialog implements OnChanges {
   @Input() sale: Sale | null = null;
   @Input() creditNote: CreditNote | null = null;
   @Input() loading = false;
+  @Input() action: InvoiceEmailAction = 'draft';
 
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() sendEmail = new EventEmitter<SendSaleInvoiceEmailRequest>();
+  @Output() newEmail = new EventEmitter<void>();
 
   toEmail = '';
   ccEmail = '';
   subject = '';
   message = '';
   submitted = false;
+  readonly submitLabel = invoiceEmailSubmitLabel;
+
+  get fieldsLocked(): boolean {
+    return this.loading || this.action !== 'draft';
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (
@@ -73,6 +80,7 @@ export class SaleInvoiceEmailDialog implements OnChanges {
   }
 
   submit(): void {
+    if (this.loading || this.action === 'blocked' || this.action === 'new') return;
     this.submitted = true;
 
     if (!this.isValidEmail(this.toEmail) || (this.ccEmail.trim() && !this.isValidEmail(this.ccEmail))) {

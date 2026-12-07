@@ -90,7 +90,7 @@ public partial class SriSubmissionService
             if (currentEvidence != FiscalRecoveryEvidence.Uncertain)
                 throw new InvalidOperationException(currentEvidence);
 
-            disposition = ApplyAuthorizationResponse(sale, job, admission, authorization, environment,
+            disposition = await ApplyAuthorizationResponseAsync(sale, job, admission, authorization, environment, ct,
                 requireProvenResult: true, recoveryEvidenceId: evidenceId, checkedAt: authorizationCheckedAt);
             if (validity is null) return;
             disposition = exactValidity switch

@@ -2,6 +2,10 @@ namespace Pos.Backend.Api.Core.DTOs;
 
 public class SendSaleInvoiceEmailRequestDto
 {
+    public Guid? RequestId { get; set; }
+
+    public bool ConfirmResend { get; set; }
+
     public string? ToEmail { get; set; }
 
     public string? CcEmail { get; set; }
@@ -48,7 +52,9 @@ public class SaleInvoiceEmailDeliveryDto
 
     public DateTime CreatedAt { get; set; }
 
-    public int CreatedByUserId { get; set; }
+    public int? CreatedByUserId { get; set; }
+
+    public bool IsAutomatic { get; set; }
 
     public string? DocumentNumberSnapshot { get; set; }
 

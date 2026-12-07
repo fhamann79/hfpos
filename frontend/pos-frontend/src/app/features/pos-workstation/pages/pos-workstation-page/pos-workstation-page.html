@@ -382,10 +382,12 @@
 
   <app-sale-invoice-email-dialog
     [visible]="invoiceEmailVisible()"
+    [action]="invoiceEmailAction()"
     [sale]="invoiceEmailSale()"
     [loading]="invoiceEmailSending()"
     (visibleChange)="onInvoiceEmailVisibleChange($event)"
     (sendEmail)="sendInvoiceEmail($event)"
+    (newEmail)="newInvoiceEmail()"
   ></app-sale-invoice-email-dialog>
 
   <app-sale-invoice-email-dialog

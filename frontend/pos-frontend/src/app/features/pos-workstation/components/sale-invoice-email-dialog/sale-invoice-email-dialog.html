@@ -11,6 +11,10 @@
       severity="info"
       text="Se enviarán el XML autorizado y el RIDE PDF usando la configuración SMTP guardada en Configuración Fiscal."
     ></p-message>
+    @if (sale) {
+      <p-message severity="info"
+        text="Un envío manual aceptado o incierto omite el automático pendiente, aunque vaya a otro correo."></p-message>
+    }
 
     @if (sale || creditNote) {
       <div class="invoice-email-summary">
@@ -31,7 +35,7 @@
         autocomplete="email"
         maxlength="320"
         placeholder="cliente@correo.com"
-        [disabled]="loading"
+        [disabled]="fieldsLocked"
       />
       @if (toEmailInvalid()) {
         <small class="p-error">Ingresa un email destinatario válido.</small>
@@ -48,7 +52,7 @@
         autocomplete="email"
         maxlength="320"
         placeholder="copia@correo.com"
-        [disabled]="loading"
+        [disabled]="fieldsLocked"
       />
       @if (ccEmailInvalid()) {
         <small class="p-error">Ingresa un email CC válido.</small>
@@ -64,7 +68,7 @@
         [(ngModel)]="subject"
         maxlength="180"
         placeholder="Usar asunto por defecto"
-        [disabled]="loading"
+        [disabled]="fieldsLocked"
       />
     </label>
 
@@ -77,7 +81,7 @@
         [(ngModel)]="message"
         maxlength="2000"
         placeholder="Mensaje adicional para el cliente"
-        [disabled]="loading"
+        [disabled]="fieldsLocked"
       ></textarea>
     </label>
 
@@ -90,12 +94,11 @@
         [disabled]="loading"
         (onClick)="close()"
       ></p-button>
-      <p-button
-        type="submit"
-        label="Enviar email"
-        icon="pi pi-send"
-        [loading]="loading"
-      ></p-button>
+      @if (action === 'new') {
+        <p-button type="button" label="Preparar nuevo envío" (onClick)="newEmail.emit()"></p-button>
+      } @else if (action !== 'blocked') {
+        <p-button type="submit" [label]="submitLabel(action)" icon="pi pi-send" [loading]="loading"></p-button>
+      }
     </footer>
   </form>
 </p-dialog>

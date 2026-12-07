@@ -150,14 +150,13 @@ public partial class SriSubmissionService : ISriSubmissionService
 
         string? postCommitError = null;
 
-        await _coordinator.CompleteAsync(admission, (trackedSale, job) =>
+        await _coordinator.CompleteAsync(admission, async (trackedSale, job) =>
         {
             ValidateSaleCanCheckAuthorization(trackedSale);
             if (claim is not null)
                 ElectronicIssuingCoordinator.ValidateRecoveryIdentity(admission, trackedSale, job);
-            postCommitError = ApplyAuthorizationResponse(trackedSale, job, admission, response, sriContext.Environment,
+            postCommitError = await ApplyAuthorizationResponseAsync(trackedSale, job, admission, response, sriContext.Environment, ct,
                 requireProvenResult: admission.RequiresRecoveryProof);
-            return Task.CompletedTask;
         }, ct);
         return postCommitError is FiscalRecoveryEvidence.NoRecords or FiscalRecoveryEvidence.Inconclusive
             ? "SRI_AUTHORIZATION_PENDING" : postCommitError;
@@ -166,8 +165,8 @@ public partial class SriSubmissionService : ISriSubmissionService
     private static SriTransportMode TransportMode(ElectronicIssuingJob? claim)
         => claim is null ? SriTransportMode.Direct : SriTransportMode.Delegated;
 
-    private string? ApplyAuthorizationResponse(Sale trackedSale, ElectronicIssuingJob job,
-        ElectronicIssuingCoordinator.Admission admission, SriAuthorizationResponse response, int environment,
+    private async Task<string?> ApplyAuthorizationResponseAsync(Sale trackedSale, ElectronicIssuingJob job,
+        ElectronicIssuingCoordinator.Admission admission, SriAuthorizationResponse response, int environment, CancellationToken ct,
         bool requireProvenResult = false, Guid? recoveryEvidenceId = null, DateTime? checkedAt = null)
     {
             var isAutomatic = admission.DelegationId.HasValue;
@@ -217,10 +216,13 @@ public partial class SriSubmissionService : ISriSubmissionService
 
             if (positive)
             {
+                var firstAuthorization = trackedSale.DocumentStatus != SaleDocumentStatus.Authorized;
                 trackedSale.DocumentStatus = SaleDocumentStatus.Authorized;
                 trackedSale.AuthorizationNumber = response.AuthorizationNumber;
                 trackedSale.AuthorizedAt = response.AuthorizationDate ?? now;
                 trackedSale.SriLastSubmissionError = null;
+                if (firstAuthorization)
+                    await SaleInvoiceEmailService.EnqueueAutomaticAsync(_context, trackedSale, attempt, now, ct);
             }
             else if (rejected)
             {
@@ -279,6 +281,44 @@ public partial class SriSubmissionService : ISriSubmissionService
             notFoundErrorCode: "SRI_AUTHORIZED_XML_NOT_FOUND");
 
         return authorizationNode.ToString(SaveOptions.DisableFormatting);
+    }
+
+    internal static async Task<(string Xml, SriRideDto Ride)> GetInvoiceEmailArtifactsAsync(
+        PosDbContext context, Sale sale, int attemptId, CancellationToken ct)
+    {
+        const string unavailable = "SRI_AUTHORIZED_XML_NOT_AVAILABLE";
+        var xml = await context.SriSubmissionAttempts.AsNoTracking()
+            .Where(a => a.Id == attemptId && a.SaleId == sale.Id && a.CompanyId == sale.CompanyId
+                && a.EstablishmentId == sale.EstablishmentId && a.EmissionPointId == sale.EmissionPointId
+                && a.AccessKey == sale.AccessKey && a.Environment == sale.SriEnvironment
+                && a.AttemptType == SriSubmissionAttemptType.Authorization && a.Status == SriSubmissionAttemptStatus.Success
+                && a.AuthorizationStatus == "AUTORIZADO" && a.AuthorizationNumber == sale.AuthorizationNumber)
+            .Select(a => a.ResponseXml)
+            .SingleOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(xml) || string.IsNullOrWhiteSpace(sale.AccessKey)
+            || sale.AuthorizationNumber != sale.AccessKey)
+            throw new InvalidOperationException(unavailable);
+
+        var document = LoadXmlDocument(xml, unavailable);
+        var records = document.Descendants().Where(e => e.Name.LocalName == "autorizacion").Take(2).ToArray();
+        if (records.Length != 1 || ChildValue(records[0], "estado") != "AUTORIZADO"
+            || ChildValue(records[0], "numeroAutorizacion") != sale.AuthorizationNumber
+            || !FiscalRecoveryEvidence.AuthorizationEnvironmentMatches(sale.SriEnvironment, ChildValue(records[0], "ambiente")))
+            throw new InvalidOperationException(unavailable);
+
+        var invoice = ExtractComprobanteDocument(records[0]).Root;
+        if (invoice is null || invoice.Name.LocalName != "factura")
+            throw new InvalidOperationException(unavailable);
+        var taxInfo = ChildElement(invoice, "infoTributaria");
+        var buyer = ChildElement(invoice, "infoFactura");
+        if (taxInfo is null || buyer is null || ChildValue(taxInfo, "claveAcceso") != sale.AccessKey
+            || ChildValue(taxInfo, "ambiente") != sale.SriEnvironment?.ToString(CultureInfo.InvariantCulture)
+            || ChildValue(buyer, "identificacionComprador") != sale.BuyerIdentificationSnapshot
+            || string.IsNullOrWhiteSpace(sale.BuyerIdentificationSnapshot)
+            || !FiscalRecoveryEvidence.MatchesSignedInvoice(invoice, sale.SriSignedXml))
+            throw new InvalidOperationException(unavailable);
+
+        return (records[0].ToString(SaveOptions.DisableFormatting), BuildRide(sale, records[0]));
     }
 
     public async Task<SriRideDto> GetRideAsync(int saleId)

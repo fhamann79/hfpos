@@ -25,6 +25,8 @@ public class CompanyEmailSettings
 
     public bool IsEnabled { get; set; }
 
+    public Guid? AutomaticInvoiceEmailRevision { get; set; }
+
     public DateTime? LastTestedAt { get; set; }
 
     public bool? LastTestSucceeded { get; set; }

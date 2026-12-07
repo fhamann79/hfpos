@@ -1781,6 +1781,21 @@ public class PosDbContext : DbContext
             entity.HasIndex(d => new { d.SaleId, d.CreatedAt });
             entity.HasIndex(d => new { d.CreditNoteId, d.CreatedAt });
             entity.HasIndex(d => new { d.CompanyId, d.CreatedAt });
+            entity.HasIndex(d => d.SaleId, "IX_InvoiceEmail_OneAutomatic")
+                .IsUnique().HasFilter("\"AuthorizationAttemptId\" IS NOT NULL");
+            entity.HasIndex(d => d.SaleId, "IX_InvoiceEmail_OneSending")
+                .IsUnique().HasFilter("\"SaleId\" IS NOT NULL AND \"Status\" = 'Sending'");
+            entity.HasIndex(d => new { d.SaleId, d.CreatedByUserId, d.ManualRequestId }, "IX_InvoiceEmail_ManualRequest")
+                .IsUnique().HasFilter("\"ManualRequestId\" IS NOT NULL");
+            entity.HasIndex(d => new { d.NextAttemptAt, d.Id }, "IX_InvoiceEmail_Queued")
+                .HasFilter("\"Status\" = 'Queued' AND \"AuthorizationAttemptId\" IS NOT NULL");
+            entity.HasIndex(d => new { d.SendExpiresAt, d.Id }, "IX_InvoiceEmail_Sending")
+                .HasFilter("\"Status\" = 'Sending' AND \"SaleId\" IS NOT NULL");
+
+            entity.HasOne(d => d.AuthorizationAttempt)
+                .WithMany()
+                .HasForeignKey(d => d.AuthorizationAttemptId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(d => d.Sale)
                 .WithMany(s => s.InvoiceEmailDeliveries)
