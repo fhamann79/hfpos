@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { providePrimeNG } from 'primeng/config';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PERMISSIONS } from '../../../../core/constants/permissions';
@@ -122,6 +123,7 @@ describe('ElectronicDocumentsPage', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        providePrimeNG({ unstyled: true, ripple: false }),
         { provide: ElectronicDocumentService, useValue: service },
         { provide: PermissionService, useValue: { hasPermission: (permission: string) => permissions().has(permission) } },
         { provide: AuthStore, useValue: { companyTimeZoneId: () => 'America/Guayaquil', companyId: company, establishmentId: () => 1, emissionPointId: () => 1, token: () => 'synthetic' } },
@@ -131,6 +133,60 @@ describe('ElectronicDocumentsPage', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it('renders persisted authorization in Recuperación fiscal after reopening, without a recovery code', async () => {
+    permissions.set(new Set([PERMISSIONS.reportsSalesRead, PERMISSIONS.sriDocumentsSubmit]));
+    const fixture = TestBed.createComponent(ElectronicDocumentsPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.openDetail(row());
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const recovery = () => host.querySelector('[aria-labelledby="fiscal-recovery-heading"]');
+    expect(page.recoveryCode()).toBe('');
+    expect(recovery()?.textContent).toContain('Comprobante autorizado');
+    expect(service['getReceptionRecovery']).not.toHaveBeenCalled();
+
+    page.recoveryCode.set('FISCAL_RECOVERY_SEQUENCE_CONFLICT');
+    fixture.detectChanges();
+    expect(recovery()?.textContent).toContain('Comprobante autorizado');
+    expect(recovery()?.textContent).toContain('conflicto de secuencial');
+
+    permissions.set(new Set([PERMISSIONS.reportsSalesRead]));
+    fixture.detectChanges();
+    expect(recovery()).toBeNull();
+  });
+
+  it('keeps recovery warnings visible without treating an unpersisted result as authorized', async () => {
+    permissions.set(new Set([PERMISSIONS.reportsSalesRead, PERMISSIONS.sriDocumentsSubmit]));
+    service['getDetail'].mockReturnValue(of(detail({
+      documentStatus: SaleDocumentStatus.PendingAuthorization,
+      sriLastSubmissionError: 'Autorización pendiente en SRI.',
+    })));
+    const fixture = TestBed.createComponent(ElectronicDocumentsPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.openDetail(row());
+    page.recoveryCode.set('FISCAL_RECOVERY_AUTHORIZED');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const recovery = host.querySelector('[aria-labelledby="fiscal-recovery-heading"]');
+    expect(recovery?.textContent).toContain('Actualice el detalle');
+    expect(recovery?.textContent).not.toContain('Comprobante autorizado');
+    expect(host.textContent).toContain('Autorización pendiente en SRI.');
+  });
+
+  it.each([
+    { sriAuthorizationStatus: 'NO AUTORIZADO' },
+    { authorizationNumber: null },
+    { authorizedAt: null },
+    { kind: ElectronicDocumentKind.CreditNote },
+    { documentStatus: SaleDocumentStatus.Rejected },
+  ])('does not infer reconciliation from partial or contradictory evidence: %j', overrides => {
+    expect(component.hasPersistedInvoiceAuthorization(detail(overrides))).toBe(false);
+  });
 
   it('renders seven processing states without inventing a queue for legacy or unknown values', () => {
     expect(Array.from({ length: 7 }, (_, state) => issuingStateLabel(state))).toEqual([

@@ -377,7 +377,14 @@ export class ElectronicDocumentsPage implements OnInit, OnDestroy {
       (result) => this.recoveryCode.set(result.code));
   }
 
-  recoveryMessage(code: string): string {
+  hasPersistedInvoiceAuthorization(document: ElectronicDocumentDetail): boolean {
+    return document.kind === ElectronicDocumentKind.Invoice
+      && document.documentStatus === SaleDocumentStatus.Authorized
+      && this.normalizeSriStatus(document.sriAuthorizationStatus) === 'AUTORIZADO'
+      && !!document.authorizationNumber?.trim() && !!document.authorizedAt;
+  }
+
+  recoveryMessage(code: string, persistedAuthorization = false): string {
     switch (code) {
       case 'FISCAL_RECOVERY_UNCERTAIN':
         return 'La recepción del XML firmado no está confirmada. Una consulta sin registros no demuestra que el SRI no lo haya recibido.';
@@ -394,7 +401,9 @@ export class ElectronicDocumentsPage implements OnInit, OnDestroy {
       case 'FISCAL_RECOVERY_CONSUMED':
         return 'El único intento extraordinario ya se utilizó. Consulte el historial de intentos y no reenvíe.';
       case 'FISCAL_RECOVERY_AUTHORIZED':
-        return 'El SRI ya había autorizado el comprobante original. Se concilió sin reenviar.';
+        return persistedAuthorization
+          ? 'El comprobante original quedó conciliado sin reenviar.'
+          : 'Actualice el detalle para confirmar la autorización del comprobante original.';
       case 'SRI_AUTHORIZATION_REJECTED':
       case 'SRI_RECEPTION_REJECTED':
         return 'El SRI rechazó el comprobante. Revise el historial y el motivo fiscal antes de escalar el caso.';

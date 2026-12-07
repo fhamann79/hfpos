@@ -102,6 +102,27 @@ describe('UsersTable server pagination', () => {
     expect(table.currentPage()).toBe(2);
   });
 
+  it('renders literal fiscal codes and falls back explicitly for earlier responses without labels', async () => {
+    const legacy = { ...user, id: 8 };
+    getPage.mockReturnValue(of({
+      ...result(1, 2),
+      items: [{
+        ...user, emissionPointId: 3, companyName: 'Empresa sintética', companyRuc: '0999999999001',
+        establishmentCode: '001', establishmentName: 'Matriz',
+        emissionPointCode: '002', emissionPointName: 'Pruebas SRI',
+      }, legacy],
+    }));
+    const fixture = TestBed.createComponent(UsersTable);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const rows = host.querySelectorAll('tbody tr');
+    const context = (row: Element) => Array.from(row.querySelectorAll('td')).slice(4, 7)
+      .map(cell => cell.textContent?.trim());
+    expect(context(rows[0])).toEqual(['Empresa sintética RUC 0999999999001', '001 — Matriz', '002 — Pruebas SRI']);
+    expect(context(rows[1])).toEqual(['No disponible', 'No disponible', 'No disponible']);
+  });
+
   it.each(['search', 'status', 'role'])('resets page one when the %s server filter changes', filter => {
     const table = component();
     table.loadUsers(2);

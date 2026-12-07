@@ -17,6 +17,12 @@ export interface User {
   companyId: number;
   establishmentId: number;
   emissionPointId: number;
+  companyName?: string | null;
+  companyRuc?: string | null;
+  establishmentCode?: string | null;
+  establishmentName?: string | null;
+  emissionPointCode?: string | null;
+  emissionPointName?: string | null;
 }
 
 export interface CreateUserRequest {

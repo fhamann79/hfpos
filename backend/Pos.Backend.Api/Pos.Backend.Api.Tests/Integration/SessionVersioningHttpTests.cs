@@ -40,6 +40,51 @@ public sealed class SessionVersioningHttpTests(PostgresDatabaseFixture database)
     public Task InitializeAsync() => database.ResetDataAsync();
     public Task DisposeAsync() => Task.CompletedTask;
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Users_listing_exposes_labels_only_under_their_existing_read_policies(bool structure, bool fiscal)
+    {
+        var tenant = await SeedTenantAsync("user-labels", 111);
+        await using (var context = database.CreateDbContext())
+        {
+            var company = await context.Companies.SingleAsync(c => c.Id == tenant.CompanyId);
+            company.TradeName = "Synthetic trade name";
+            var role = await context.Roles.SingleAsync(r => r.Id == tenant.StaffRoleId);
+            role.Code = "CUSTOM_USER_READER";
+            await context.RolePermissions.Where(rp => rp.RoleId == role.Id
+                && rp.Permission.Code != AppPermissions.AdminUsersRead).ExecuteDeleteAsync();
+            foreach (var code in new[] { structure ? AppPermissions.OpStructureRead : null,
+                         fiscal ? AppPermissions.FiscalSettingsRead : null }.OfType<string>())
+            {
+                var permission = await context.Permissions.SingleOrDefaultAsync(p => p.Code == code)
+                    ?? new Permission { Code = code, Description = code, IsActive = true, CreatedAt = CreatedAt };
+                context.RolePermissions.Add(new RolePermission { RoleId = role.Id, Permission = permission });
+            }
+            var staff = await context.Users.SingleAsync(u => u.Id == tenant.StaffId);
+            staff.EmissionPointId = tenant.SecondEmissionPointId;
+            await context.SaveChangesAsync();
+        }
+
+        using var factory = new SecurityApiFactory(database);
+        using var client = factory.CreateClient();
+        var token = await LoginAsync(client, tenant.StaffName);
+        using var response = await SendAsync(client, HttpMethod.Get, $"/api/Users?search={tenant.StaffName}", token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var row = Assert.Single(json.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(fiscal ? "Synthetic trade name" : structure ? "Security tenant user-labels" : null,
+            row.GetProperty("companyName").GetString());
+        Assert.Equal(fiscal ? "1790000001111" : null, row.GetProperty("companyRuc").GetString());
+        Assert.Equal(structure ? "001" : null, row.GetProperty("establishmentCode").GetString());
+        Assert.Equal(structure ? "Primary" : null, row.GetProperty("establishmentName").GetString());
+        Assert.Equal(structure ? "002" : null, row.GetProperty("emissionPointCode").GetString());
+        Assert.Equal(structure ? "Second" : null, row.GetProperty("emissionPointName").GetString());
+        Assert.Equal(tenant.SecondEmissionPointId, row.GetProperty("emissionPointId").GetInt32());
+    }
+
     [Fact]
     public async Task Development_seed_bumps_only_roles_receiving_missing_permissions_and_remains_idempotent()
     {
