@@ -28,5 +28,6 @@ conserva `AdminUsersRead`; muestra razón social y estructura con
 `OpStructureRead` (la misma política de las opciones de edición), y nombre
 comercial o razón social más RUC con `FiscalSettingsRead`. Las asignaciones
 no cambian y la falta de etiquetas no impide listar. No fue desplegado y no
-autoriza publicar RC14. #193 (datos personales) y #195 (UX de Inventario) están
-en el [backlog](BACKLOG.md) sin activar.
+autoriza publicar RC14. #193 (datos personales) sigue en el [backlog](BACKLOG.md)
+sin activar. [#195 (UX de Inventario)](BACKLOG.md) está activado como revisión
+de presentación y búsqueda, pendiente de revisión y aceptación visual.

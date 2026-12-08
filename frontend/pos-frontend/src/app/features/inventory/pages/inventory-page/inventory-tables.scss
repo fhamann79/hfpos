@@ -1,0 +1,37 @@
+:host ::ng-deep :is(.inventory-page, .inventory-dialog) {
+  p-table, .p-datatable { display: block; min-width: 0; max-width: 100%; position: relative; }
+  .p-datatable-table-container {
+    max-width: 100%;
+    overflow: auto;
+    border: 1px solid var(--app-border);
+    border-radius: 6px;
+  }
+  .p-datatable-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: .875rem;
+
+    th, td { padding: .6rem .65rem; text-align: start; border-bottom: 1px solid var(--app-border); }
+    th { background: #f1f5f9; color: #334155; font-weight: 650; }
+    td { vertical-align: middle; overflow-wrap: anywhere; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover, tbody tr:focus-within { box-shadow: inset 3px 0 #a5b4fc; }
+    .numeric-column { text-align: end; font-variant-numeric: tabular-nums; }
+  }
+  .p-datatable-mask.p-overlay-mask { background: rgb(255 255 255 / 72%) !important; backdrop-filter: none; }
+
+  .p-paginator, .p-paginator-pages {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .125rem;
+  }
+  .p-paginator {
+    justify-content: center;
+    padding-block: .55rem 0;
+    font-size: .875rem;
+    .p-paginator-current { margin-inline: .35rem; color: #475569; }
+    button[aria-current='page'], .p-paginator-page-selected { background: #e0e7ff; color: #312e81; }
+  }
+}

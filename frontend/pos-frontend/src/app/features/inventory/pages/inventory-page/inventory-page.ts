@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -14,10 +14,9 @@ import { TabsModule } from 'primeng/tabs';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
-import { forkJoin } from 'rxjs';
+import { Subscription, catchError, forkJoin, of } from 'rxjs';
 import { PERMISSIONS } from '../../../../core/constants/permissions';
 import { PermissionService } from '../../../../core/services/permission.service';
 import { AuthStore } from '../../../../core/stores/auth.store';
@@ -37,15 +36,14 @@ import { InventoryOperationRequest } from '../../models/inventory-operation.mode
 import { InventoryStock, InventoryStockSummary, StockStatus } from '../../models/inventory-stock.model';
 import { InventoryService } from '../../services/inventory.service';
 import { InventoryTransferPanel } from '../../components/inventory-transfer-panel/inventory-transfer-panel';
+import { CompanyService } from '../../../operational-structure/services/company.service';
+import { EstablishmentService } from '../../../operational-structure/services/establishment.service';
+import { EmissionPointService } from '../../../operational-structure/services/emission-point.service';
+import { inventoryTablePresentation } from '../../inventory-table-presentation';
 
 interface SelectOption<T> {
   label: string;
   value: T;
-}
-
-interface ContextItem {
-  label: string;
-  value: number | null;
 }
 
 type InventoryOperationKind = 'entry' | 'exit' | 'adjust';
@@ -74,14 +72,13 @@ interface InventoryOperationForm {
     TabsModule,
     TagModule,
     TextareaModule,
-    ToggleSwitchModule,
     ToastModule,
     ToolbarModule,
     InventoryTransferPanel,
   ],
   providers: [MessageService],
   templateUrl: './inventory-page.html',
-  styleUrls: ['./inventory-page.scss', './inventory-operations.scss'],
+  styleUrls: ['./inventory-page.scss', './inventory-operations.scss', './inventory-controls.scss', './inventory-tables.scss'],
 })
 export class InventoryPage implements OnInit, OnDestroy {
   @ViewChild('kardexSection') private kardexSection?: ElementRef<HTMLElement>;
@@ -90,13 +87,29 @@ export class InventoryPage implements OnInit, OnDestroy {
   private readonly permissionService = inject(PermissionService);
   private readonly authStore = inject(AuthStore);
   private readonly messageService = inject(MessageService);
+  private readonly injector = inject(Injector);
+  private contextRequest?: Subscription;
+  private readonly contextLabels = signal<{
+    scope: string; company: string | null; establishment: string | null; emissionPoint: string | null;
+  } | null>(null);
   readonly canReadInventory = computed(() => this.permissionService.hasPermission(PERMISSIONS.inventoryRead));
   readonly canWriteInventory = computed(() => this.permissionService.hasPermission(PERMISSIONS.inventoryWrite));
-  readonly contextItems = computed<ContextItem[]>(() => [
-    { label: 'CompanyId', value: this.authStore.companyId() },
-    { label: 'EstablishmentId', value: this.authStore.establishmentId() },
-    { label: 'EmissionPointId', value: this.authStore.emissionPointId() },
-  ]);
+  private readonly currentLabels = computed(() => {
+    const labels = this.contextLabels();
+    return labels?.scope === operationScope(this.authStore) && this.canReadInventory()
+      && this.permissionService.hasPermission(PERMISSIONS.operationalStructureRead) ? labels : null;
+  });
+  readonly originLabel = computed(() => this.currentLabels()?.establishment ?? 'No disponible');
+  readonly contextItems = computed(() => {
+    const labels = this.currentLabels();
+    return [
+      { label: 'Empresa', value: labels?.company },
+      { label: 'Establecimiento', value: labels?.establishment },
+      { label: 'Punto de emisión', value: labels?.emissionPoint },
+    ];
+  });
+  readonly stockTable = inventoryTablePresentation('Stock actual');
+  readonly movementTable = inventoryTablePresentation('Movimientos de inventario');
 
   readonly stocks = signal<InventoryStock[]>([]);
   readonly stockLoading = signal(false);
@@ -211,9 +224,9 @@ export class InventoryPage implements OnInit, OnDestroy {
         const pending = this.operationIntent.retry(operationScope(this.authStore));
         this.activeOperation = pending.kind;
         Object.assign(this.currentOperationForm(), pending.payload);
-        this.operationError.set('Resultado pendiente. Reintenta la misma operacion para recuperarlo.');
+        this.operationError.set('Resultado pendiente. Reintenta la misma operación para recuperarlo.');
       } catch (error) {
-        this.operationError.set(error instanceof Error ? error.message : 'Operacion pendiente.');
+        this.operationError.set(error instanceof Error ? error.message : 'Operación pendiente.');
       }
     }
     if (this.canReadInventory()) {
@@ -222,10 +235,40 @@ export class InventoryPage implements OnInit, OnDestroy {
   }
 
   refreshAll(): void {
+    this.loadContextLabels();
     this.loadStocks();
     this.loadProductOptions('', ++this.lookupSequence, true);
     this.stockRevision.update(revision => revision + 1);
     this.loadMovements(1, this.movementRows);
+  }
+
+  private loadContextLabels(): void {
+    if (!this.canReadInventory() || !this.permissionService.hasPermission(PERMISSIONS.operationalStructureRead)) return;
+    const companyId = this.authStore.companyId?.();
+    const establishmentId = this.authStore.establishmentId?.();
+    const emissionPointId = this.authStore.emissionPointId?.();
+    if (!companyId || !establishmentId || !emissionPointId) return;
+    const scope = operationScope(this.authStore);
+    this.contextRequest?.unsubscribe();
+    this.contextRequest = forkJoin({
+      company: this.injector.get(CompanyService).getById(companyId).pipe(catchError(() => of(null))),
+      establishment: this.injector.get(EstablishmentService).getById(establishmentId).pipe(catchError(() => of(null))),
+      emissionPoint: this.injector.get(EmissionPointService).getById(emissionPointId).pipe(catchError(() => of(null))),
+    }).subscribe(({ company, establishment, emissionPoint }) => {
+      if (scope !== operationScope(this.authStore)) return;
+      this.contextLabels.set({
+        scope,
+        company: company?.id === companyId ? company.name : null,
+        establishment: establishment?.id === establishmentId && establishment.companyId === companyId
+          ? this.structureLabel(establishment.name, establishment.code) : null,
+        emissionPoint: emissionPoint?.id === emissionPointId && emissionPoint.establishmentId === establishmentId
+          ? this.structureLabel(emissionPoint.name, emissionPoint.code) : null,
+      });
+    });
+  }
+
+  private structureLabel(name: string, code?: string): string {
+    return code ? `${code} · ${name}` : name;
   }
 
   onTransferComplete(): void {
@@ -315,6 +358,7 @@ export class InventoryPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.contextRequest?.unsubscribe();
     this.destroyed = true;
     ++this.movementSequence;
     ++this.detailSequence;

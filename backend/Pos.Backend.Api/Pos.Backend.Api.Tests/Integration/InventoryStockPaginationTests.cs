@@ -58,6 +58,45 @@ public sealed class InventoryStockPaginationTests(PostgresDatabaseFixture databa
     }
 
     [Fact]
+    public async Task Stock_code_search_preserves_tenant_inventory_and_positive_stock_filters()
+    {
+        var tenant = await TestDataBuilder.CreateTenantAsync(database, "inventory-code", 530, 5m, 0m, 0m);
+        var foreign = await TestDataBuilder.CreateTenantAsync(database, "foreign-code", 531, 99m);
+        await using (var context = database.CreateDbContext())
+        {
+            var ids = tenant.Products.Select(product => product.Id).Append(foreign.Products[0].Id).ToArray();
+            var products = await context.Products.Where(product => ids.Contains(product.Id)).ToDictionaryAsync(p => p.Id);
+            products[ids[0]].InternalCode = "SKU-AbC-1";
+            products[ids[0]].Barcode = "00045601";
+            products[ids[1]].InternalCode = "SKU-AbC-2";
+            products[ids[1]].Barcode = "00045602";
+            products[ids[1]].TracksInventory = false;
+            products[ids[2]].InternalCode = "SKU-AbC-3";
+            products[ids[2]].Barcode = "00045603";
+            products[ids[3]].InternalCode = "SKU-AbC-1";
+            products[ids[3]].Barcode = "00045601";
+            await context.SaveChangesAsync();
+        }
+
+        await using var services = new TestServiceScope(database, tenant.OperationalContext);
+        foreach (var search in new[] { " sku-ABC ", " 000456 " })
+        {
+            var first = await services.Inventory.GetStocksAsync(search, null, false, 1, 1);
+            var second = await services.Inventory.GetStocksAsync(search, null, false, 2, 1);
+            Assert.Equal(tenant.Products[0].Id, Assert.Single(first.Items).ProductId);
+            Assert.Equal(tenant.Products[2].Id, Assert.Single(second.Items).ProductId);
+            Assert.Equal(2, first.TotalItems);
+            Assert.Equal(2, first.Summary.TotalProducts);
+            Assert.Equal(5m, first.Summary.TotalInventoryUnits);
+
+            var positive = await services.Inventory.GetStocksAsync(search, null, true, 1, 1);
+            Assert.Equal(tenant.Products[0].Id, Assert.Single(positive.Items).ProductId);
+            Assert.Equal(1, positive.TotalItems);
+            Assert.Empty((await services.Inventory.GetStocksAsync(search, foreign.Products[0].Id, false)).Items);
+        }
+    }
+
+    [Fact]
     public async Task Product_and_positive_filters_are_combined_before_count()
     {
         var tenant = await TestDataBuilder.CreateTenantAsync(database, "stock-positive", 523, 5m, 0m, 2m);

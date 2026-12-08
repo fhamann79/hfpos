@@ -63,7 +63,10 @@ public class InventoryService : IInventoryService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
-            query = query.Where(x => x.Product.Name.ToLower().Contains(term) || x.CategoryName.ToLower().Contains(term));
+            query = query.Where(x => x.Product.Name.ToLower().Contains(term)
+                || x.CategoryName.ToLower().Contains(term)
+                || (x.Product.InternalCode != null && x.Product.InternalCode.ToLower().Contains(term))
+                || (x.Product.Barcode != null && x.Product.Barcode.ToLower().Contains(term)));
         }
 
         if (onlyPositive)

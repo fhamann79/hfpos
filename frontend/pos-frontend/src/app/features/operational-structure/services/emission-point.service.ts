@@ -17,6 +17,10 @@ export class EmissionPointService {
     return this.http.get<EmissionPoint[]>(this.baseUrl, { params });
   }
 
+  getById(id: number) {
+    return this.http.get<EmissionPoint>(`${this.baseUrl}/${id}`);
+  }
+
   create(payload: CreateEmissionPointRequest) {
     return this.http.post<EmissionPoint>(this.baseUrl, payload);
   }

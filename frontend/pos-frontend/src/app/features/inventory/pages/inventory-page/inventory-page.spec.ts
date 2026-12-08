@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { EMPTY, Observable, Subject, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -8,8 +9,59 @@ import { InventoryService } from '../../services/inventory.service';
 import { InventoryStock, InventoryStockPage, StockStatus } from '../../models/inventory-stock.model';
 import { InventoryMovement, InventoryMovementSourceType, InventoryMovementType } from '../../models/inventory-movement.model';
 import { InventoryPage } from './inventory-page';
+import { PERMISSIONS } from '../../../../core/constants/permissions';
+import { CompanyService } from '../../../operational-structure/services/company.service';
+import { EstablishmentService } from '../../../operational-structure/services/establishment.service';
+import { EmissionPointService } from '../../../operational-structure/services/emission-point.service';
 
 beforeEach(() => sessionStorage.clear());
+
+describe('Inventory context presentation', () => {
+  function setup(canReadStructure: boolean) {
+    const companyId = signal(1);
+    const establishmentId = signal(2);
+    const emissionPointId = signal(3);
+    const company = vi.fn(() => of({ id: 1, name: 'Empresa sintética' }));
+    const establishment = vi.fn(() => of({ id: 2, companyId: 1, name: 'Matriz', code: '001' }));
+    const emissionPoint = vi.fn(() => of({ id: 3, establishmentId: 2, name: 'Caja', code: '002' }));
+    TestBed.configureTestingModule({ providers: [
+      MessageService,
+      { provide: InventoryService, useValue: { getStocks: () => EMPTY, getMovements: () => EMPTY } },
+      { provide: PermissionService, useValue: {
+        hasPermission: (permission: string) => permission === PERMISSIONS.inventoryRead
+          || (permission === PERMISSIONS.operationalStructureRead && canReadStructure),
+      } },
+      { provide: AuthStore, useValue: { companyId, establishmentId, emissionPointId } },
+      { provide: CompanyService, useValue: { getById: company } },
+      { provide: EstablishmentService, useValue: { getById: establishment } },
+      { provide: EmissionPointService, useValue: { getById: emissionPoint } },
+    ] });
+    const page = TestBed.runInInjectionContext(() => new InventoryPage());
+    page.ngOnInit();
+    return { page, companyId, company, establishment, emissionPoint };
+  }
+
+  it('shows names with literal codes only for the authenticated context', () => {
+    const { page, companyId, company, establishment, emissionPoint } = setup(true);
+    expect(company).toHaveBeenCalledExactlyOnceWith(1);
+    expect(establishment).toHaveBeenCalledExactlyOnceWith(2);
+    expect(emissionPoint).toHaveBeenCalledExactlyOnceWith(3);
+    expect(page.contextItems().map(item => item.value)).toEqual(['Empresa sintética', '001 · Matriz', '002 · Caja']);
+    expect(page.originLabel()).toBe('001 · Matriz');
+    companyId.set(99);
+    expect(page.contextItems().map(item => item.value)).toEqual([undefined, undefined, undefined]);
+    expect(page.originLabel()).toBe('No disponible');
+  });
+
+  it('does not query structure when inventory read is the only permission', () => {
+    const { page, company, establishment, emissionPoint } = setup(false);
+    expect(company).not.toHaveBeenCalled();
+    expect(establishment).not.toHaveBeenCalled();
+    expect(emissionPoint).not.toHaveBeenCalled();
+    expect(page.originLabel()).toBe('No disponible');
+    expect(page.canReadInventory()).toBe(true);
+  });
+});
 
 describe('Inactive product reconciliation', () => {
   const service = {

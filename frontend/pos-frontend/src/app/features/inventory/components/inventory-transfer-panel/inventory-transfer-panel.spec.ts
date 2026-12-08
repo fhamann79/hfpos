@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 
 beforeEach(() => sessionStorage.clear());
-import { SimpleChange } from '@angular/core';
+import { SimpleChange, provideZonelessChangeDetection, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthStore } from '../../../../core/stores/auth.store';
@@ -16,6 +17,8 @@ const stock: InventoryStock = {
   quantity: 5, minimumStock: 3, unitCost: 2, inventoryValue: 10,
   stockStatus: StockStatus.Ok, isActive: false,
 };
+const mouse = { ...stock, barcode: '000019', internalCode: 'SKU-009' };
+const keyboard = { ...mouse, productId: 10, productName: 'Teclado', isActive: true };
 const history = { items: [], page: 1, pageSize: 25, totalItems: 0, totalPages: 0 };
 const detail: InventoryTransferDetail = {
   id: 12, requestId: 'test-id', wasAlreadyProcessed: false,
@@ -27,14 +30,14 @@ const detail: InventoryTransferDetail = {
 };
 
 describe('InventoryTransferPanel', () => {
-  function setup(canWrite = true) {
+  function configure() {
+    const companyId = signal(1);
     const inventory = {
       getTransferDestinations: vi.fn(() => of([{ id: 1, name: 'A' }, { id: 2, name: 'B' }])),
       getTransfers: vi.fn(() => of(history)),
       getTransferById: vi.fn(() => of(detail)),
       getTransferProducts: vi.fn((_search: string | null, _take: number): Observable<InventoryTransferProduct[]> =>
-        of([stock, { ...stock, productId: 10, productName: 'Keyboard' }]
-          .map(item => ({ ...item, barcode: null, internalCode: null })))),
+        of([mouse, keyboard])),
       getStocks: vi.fn((_search: string | null, _id: number | null, _positive: boolean, _page: number, _size: number) =>
         of({ items: [stock], page: 1, pageSize: 1, totalItems: 1, totalPages: 1,
           summary: { totalProducts: 1, outOfStockProducts: 0, lowStockProducts: 0,
@@ -42,34 +45,51 @@ describe('InventoryTransferPanel', () => {
       createTransfer: vi.fn((_payload: InventoryTransferCreateRequest) => of(detail)),
       resolveError: vi.fn(() => 'Stock insuficiente'),
     };
-    TestBed.configureTestingModule({ providers: [
+    TestBed.configureTestingModule({ imports: [InventoryTransferPanel], providers: [
+      provideZonelessChangeDetection(), provideNoopAnimations(),
       { provide: InventoryService, useValue: inventory },
       { provide: AuthStore, useValue: {
-        establishmentId: () => 1, companyTimeZoneId: () => 'America/Guayaquil',
+        companyId, establishmentId: () => 1, companyTimeZoneId: () => 'America/Guayaquil',
       } },
     ] });
+    return { inventory, companyId };
+  }
+
+  function setup(canWrite = true) {
+    const { inventory, companyId } = configure();
     const panel = TestBed.runInInjectionContext(() => new InventoryTransferPanel());
     panel.canWrite = canWrite;
     panel.ngOnInit();
-    return { panel, inventory };
+    return { panel, inventory, companyId };
   }
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('debounces remote searches and keeps selected products outside the next result', () => {
     vi.useFakeTimers();
     const { panel, inventory } = setup();
-    panel.lines = [{ id: 1, productId: 9, quantity: 2 }];
+    panel.searchProducts(1, 'mouse');
+    vi.advanceTimersByTime(300);
+    panel.changeProduct(panel.lines[0], mouse);
+    panel.lines[0].quantity = 2;
+    panel.addLine();
+    const second = panel.lines[1];
     inventory.getTransferProducts.mockReturnValue(of([]));
-    panel.searchProducts('m');
-    panel.searchProducts('mouse');
+    panel.searchProducts(second.id, '0');
+    panel.searchProducts(second.id, ' 000019 ');
     expect(inventory.getTransferProducts).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(300);
-    expect(inventory.getTransferProducts).toHaveBeenLastCalledWith('mouse', 30);
+    expect(inventory.getTransferProducts).toHaveBeenLastCalledWith('000019', 30);
     expect(inventory.getTransferProducts).toHaveBeenCalledTimes(2);
-    expect(panel.products().map(item => item.productId)).toEqual([9]);
+    expect(panel.searchState(second.id).results()).toEqual([]);
+    expect(panel.searchState(second.id).status()).toContain('No se encontraron');
+    expect(panel.selectedProducts().map(item => item.productId)).toEqual([9]);
     expect(panel.stockFor(9)).toBe(5);
     panel.destinationId = 2;
+    panel.removeLine(second.id);
     expect(panel.validationMessage).toBeNull();
     panel.submit();
     expect(inventory.createTransfer).toHaveBeenCalledWith(expect.objectContaining({
@@ -84,33 +104,88 @@ describe('InventoryTransferPanel', () => {
     const old = new Subject<InventoryTransferProduct[]>();
     const recent = new Subject<InventoryTransferProduct[]>();
     inventory.getTransferProducts.mockReturnValueOnce(old).mockReturnValueOnce(recent);
-    panel.loadProducts('old');
-    panel.searchProducts('recent');
+    panel.searchProducts(1, 'old');
+    vi.advanceTimersByTime(300);
+    panel.changeProduct(panel.lines[0], 'recent');
+    panel.searchProducts(1, 'recent');
     old.next([]);
     old.complete();
-    expect(panel.products()).toHaveLength(2);
-    expect(panel.productLoading()).toBe(true);
+    expect(panel.searchState(1).results()).toHaveLength(0);
+    expect(panel.searchState(1).status()).toContain('Buscando');
     vi.advanceTimersByTime(300);
     recent.next([{ ...stock, productId: 25, barcode: null, internalCode: null }]);
     recent.complete();
-    expect(panel.products().map(item => item.productId)).toEqual([25]);
-    expect(panel.productError()).toBe('');
-    expect(panel.productLoading()).toBe(false);
+    expect(panel.searchState(1).results().map(item => item.productId)).toEqual([25]);
+    expect(panel.searchState(1).status()).toBe('1 resultado disponible');
     panel.ngOnDestroy();
   });
 
   it('reports lookup errors and ignores responses after destruction', () => {
+    vi.useFakeTimers();
     const { panel, inventory } = setup();
     inventory.getTransferProducts.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
-    panel.loadProducts('failure');
-    expect(panel.productError()).toBe('Stock insuficiente');
+    panel.searchProducts(1, 'failure');
+    vi.advanceTimersByTime(300);
+    expect(panel.searchState(1).status()).toBe('Stock insuficiente');
     const response = new Subject<InventoryTransferProduct[]>();
     inventory.getTransferProducts.mockReturnValueOnce(response);
-    panel.loadProducts('pending');
+    panel.searchProducts(1, 'pending');
+    vi.advanceTimersByTime(300);
     panel.ngOnDestroy();
     response.next([]);
     response.complete();
-    expect(panel.products()).toHaveLength(2);
+    expect(panel.searchState(1).results()).toHaveLength(0);
+  });
+
+  it('discards an in-flight result when the authenticated scope changes', () => {
+    vi.useFakeTimers();
+    const { panel, inventory, companyId } = setup();
+    const response = new Subject<InventoryTransferProduct[]>();
+    inventory.getTransferProducts.mockReturnValueOnce(response);
+    panel.searchProducts(1, 'SKU-009');
+    vi.advanceTimersByTime(300);
+    companyId.set(2);
+    response.next([mouse]);
+    expect(panel.searchState(1).results()).toEqual([]);
+    panel.ngOnDestroy();
+  });
+
+  it('renders one named combobox per line and selects by keyboard without writing', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+    const { inventory } = configure();
+    const fixture = TestBed.createComponent(InventoryTransferPanel);
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const panel = fixture.componentInstance;
+    const root: HTMLElement = fixture.nativeElement;
+    const input = root.querySelector<HTMLInputElement>('#transfer-product-1')!;
+    expect(input.getAttribute('role')).toBe('combobox');
+    expect(root.querySelector('#' + input.getAttribute('aria-labelledby'))?.textContent).toBe('Producto 1');
+    expect(root.querySelectorAll('.transfer-product input')).toHaveLength(1);
+    input.focus();
+    input.value = 'SKU-009';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const option = root.querySelector('.p-autocomplete-option');
+      expect(option?.textContent).toContain('000019');
+      expect(option?.getAttribute('aria-labelledby')).toBe('transfer-option-1-9');
+    });
+    expect(inventory.getTransferProducts).toHaveBeenCalledExactlyOnceWith('SKU-009', 30);
+    for (const code of ['ArrowDown', 'Enter']) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: code, code, bubbles: true }));
+    }
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(panel.lines[0].productId).toBe(9);
+    expect(input.value).toBe('Mouse (Inactivo)');
+    root.querySelector<HTMLButtonElement>('.transfer-lines-heading button')!.click();
+    await fixture.whenStable();
+    expect(root.querySelectorAll('.transfer-product input')).toHaveLength(2);
+    expect(panel.stockFor(9)).toBe(5);
+    expect(inventory.createTransfer).not.toHaveBeenCalled();
+    fixture.destroy();
   });
 
   it('refreshes selected off-page stock by ID when the page signals a stock change', () => {
@@ -142,6 +217,7 @@ describe('InventoryTransferPanel', () => {
 
   it('rejects invalid destination, empty lines, nonpositive quantity and duplicates', () => {
     const { panel, inventory } = setup();
+    panel.selectedProducts.set([mouse, keyboard]);
     expect(panel.destinations()).toEqual([{ id: 2, name: 'B' }]);
     panel.destinationId = 1;
     expect(panel.validationMessage).toContain('destino');
@@ -162,11 +238,12 @@ describe('InventoryTransferPanel', () => {
     expect(panel.validationMessage).toContain('repitas');
     panel.lines[1].productId = 10;
     expect(panel.validationMessage).toBeNull();
-    expect(panel.productOptions[0].label).toContain('Inactivo');
+    expect(panel.productLabel(mouse)).toContain('Inactivo');
   });
 
   it('retains requestId on retry and rotates it for a new operation', () => {
     const { panel, inventory } = setup();
+    panel.selectedProducts.set([mouse]);
     panel.destinationId = 2;
     panel.lines = [{ id: 1, productId: 9, quantity: 2 }];
     inventory.createTransfer.mockImplementation(() => throwError(() =>
@@ -184,6 +261,7 @@ describe('InventoryTransferPanel', () => {
 
   it('refreshes stocks, kardex and paged history after success and exposes detail', () => {
     const { panel, inventory } = setup();
+    panel.selectedProducts.set([mouse]);
     panel.destinationId = 2;
     panel.lines = [{ id: 1, productId: 9, quantity: 2 }];
     const transferred = vi.fn();
