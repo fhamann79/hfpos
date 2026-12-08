@@ -21,9 +21,12 @@ está cerrado: [#192](https://github.com/fhamann79/hfpos/pull/192) integrado y
 sin despliegue. La autorización de corte RC13 no se extiende a nuevas
 operaciones R4.
 
-El [lote UX aprobado](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7486311537)
-se limita a recuperación fiscal y etiquetas de usuarios (#151). El listado
+El [lote UX](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7519067274)
+quedó integrado con #194 y #196 y aceptado en sintético; #151 está cerrado.
+Incluye recuperación fiscal y la revisión visual de Administración. El listado
 conserva `AdminUsersRead`; muestra razón social y estructura con
 `OpStructureRead` (la misma política de las opciones de edición), y nombre
 comercial o razón social más RUC con `FiscalSettingsRead`. Las asignaciones
-no cambian y la falta de etiquetas no impide listar. No autoriza publicar RC14.
+no cambian y la falta de etiquetas no impide listar. No fue desplegado y no
+autoriza publicar RC14. #193 (datos personales) y #195 (UX de Inventario) están
+en el [backlog](BACKLOG.md) sin activar.
