@@ -2,7 +2,6 @@
   <p-toolbar styleClass="administration-toolbar">
     <ng-template #start>
       <div class="table-search">
-        <i class="pi pi-search"></i>
         <input
           pInputText
           type="text"
@@ -12,15 +11,18 @@
           aria-label="Buscar usuarios"
         />
       </div>
-      <p-select [options]="statusOptions" optionLabel="label" optionValue="value"
+      <p-select [options]="statusOptions" optionLabel="label" optionValue="value" emptyMessage="No hay estados disponibles."
         [(ngModel)]="isActive" (onChange)="applyFilters()" ariaLabel="Estado de usuario"></p-select>
       <p-select [options]="roles()" optionLabel="name" optionValue="id" [showClear]="true"
+        emptyMessage="No hay roles disponibles." [pt]="{ clearIcon: { 'aria-label': 'Quitar filtro de rol' } }"
         [(ngModel)]="roleId" (onChange)="applyFilters()" placeholder="Todos los roles" ariaLabel="Rol de usuario"></p-select>
-      <p-button icon="pi pi-search" ariaLabel="Buscar usuarios" (onClick)="applyFilters()"></p-button>
+      <p-button icon="pi pi-search" ariaLabel="Aplicar filtros de usuarios" title="Aplicar filtros" (onClick)="applyFilters()"></p-button>
+      <p-button label="Limpiar filtros" icon="pi pi-filter-slash" severity="secondary" [text]="true"
+        (onClick)="clearFilters()"></p-button>
     </ng-template>
     @if (canWrite) {
       <ng-template #end>
-        <p-button label="Nuevo Usuario" icon="pi pi-plus" (onClick)="openCreateDialog()"></p-button>
+        <p-button label="Nuevo usuario" icon="pi pi-plus" (onClick)="openCreateDialog()"></p-button>
       </ng-template>
     }
   </p-toolbar>
@@ -29,7 +31,13 @@
     <p-message severity="error" [text]="errorMessage()"></p-message>
   }
 
+  @if (loading()) {
+    <p class="administration-loading" role="status">Cargando usuarios…</p>
+  }
   <p-table
+    class="administration-users-table"
+    [pt]="tablePresentation"
+    [attr.aria-busy]="loading()"
     [value]="users()"
     [loading]="loading()"
     [paginator]="true"
@@ -40,32 +48,22 @@
     [lazyLoadOnInit]="false"
     (onLazyLoad)="onUsersLazyLoad($event)"
     [rowsPerPageOptions]="[30, 50, 100, 200]"
+    [showCurrentPageReport]="true"
+    currentPageReportTemplate="{first}–{last} de {totalRecords}"
+    paginatorLocale="es-EC"
     responsiveLayout="scroll"
-    [tableStyle]="{ 'min-width': '88rem' }"
   >
-    <ng-template pTemplate="caption">
-      <div class="caption-actions">
-        <p-button
-          label="Limpiar"
-          icon="pi pi-filter-slash"
-          severity="secondary"
-          [outlined]="true"
-          (onClick)="clearFilters()"
-        ></p-button>
-      </div>
-    </ng-template>
-
     <ng-template pTemplate="header">
       <tr>
-        <th>Id</th>
-        <th>Username</th>
-        <th>Email</th>
-        <th>Role</th>
-        <th>Empresa</th>
-        <th>Establecimiento</th>
-        <th>Punto de emisión</th>
-        <th>Estado</th>
-        <th>Acciones</th>
+        <th scope="col">ID</th>
+        <th scope="col">Usuario</th>
+        <th scope="col">Correo electrónico</th>
+        <th scope="col">Rol</th>
+        <th scope="col">Empresa</th>
+        <th scope="col">Establecimiento</th>
+        <th scope="col">Punto de emisión</th>
+        <th scope="col">Estado</th>
+        <th scope="col">Acciones</th>
       </tr>
     </ng-template>
 
@@ -86,15 +84,18 @@
         </td>
         <td>
           @if (canRecover && user.isActive) {
-            <p-button label="Iniciar recuperación" icon="pi pi-key" [text]="true" (onClick)="openChangePasswordDialog(user)"></p-button>
+            <p-button class="administration-recovery-action" label="Iniciar recuperación" icon="pi pi-key" [text]="true"
+              (onClick)="openChangePasswordDialog(user)"></p-button>
           }
           @if (canWrite) {
             <div class="actions">
-              <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (onClick)="openEditDialog(user)"></p-button>
+              <p-button icon="pi pi-pencil" ariaLabel="Editar usuario" title="Editar usuario"
+                [text]="true" (onClick)="openEditDialog(user)"></p-button>
               <p-button
                 icon="pi pi-trash"
                 severity="danger"
-                [rounded]="true"
+                ariaLabel="Eliminar usuario"
+                title="Eliminar usuario"
                 [text]="true"
                 (onClick)="confirmDelete(user)"
               ></p-button>
@@ -119,12 +120,11 @@
     <ng-template pTemplate="emptymessage">
       <tr>
         <td colspan="9">
-          <div class="empty-state">
-            <span>No hay usuarios registrados.</span>
-            @if (canWrite) {
-              <p-button label="Crear" icon="pi pi-plus" (onClick)="openCreateDialog()"></p-button>
-            }
-          </div>
+          @if (!loading() && !errorMessage()) {
+            <div class="empty-state">
+              <span>No se encontraron usuarios.</span>
+            </div>
+          }
         </td>
       </tr>
     </ng-template>
@@ -143,5 +143,7 @@
 
 @if (canRecover && passwordDialogVisible && selectedUser) {
   <app-recovery-dialog [visible]="true" [userId]="selectedUser.id" [username]="selectedUser.username"
+    identityNotice="Verifiqué la identidad mediante un procedimiento previamente acreditado. El correo electrónico registrado no es prueba de identidad."
+    closeAriaLabel="Cerrar recuperación asistida"
     (visibleChange)="onPasswordDialogVisibleChange($event)"></app-recovery-dialog>
 }

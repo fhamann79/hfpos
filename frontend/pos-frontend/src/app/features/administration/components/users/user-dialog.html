@@ -2,73 +2,86 @@
   [header]="isEditMode ? 'Editar usuario' : 'Nuevo usuario'"
   [visible]="visible"
   [modal]="true"
+  styleClass="administration-dialog"
+  closeAriaLabel="Cerrar formulario de usuario"
   [style]="{ width: '42rem' }"
   [draggable]="false"
   [resizable]="false"
   (visibleChange)="visibleChange.emit($event)"
   (onHide)="hide()"
 >
-  <form class="user-form" [formGroup]="form" (ngSubmit)="save()">
+  <form class="administration-form administration-form--user" [formGroup]="form" (ngSubmit)="save()">
     <div class="field-grid">
-      <label for="username">Username</label>
-      <input id="username" type="text" pInputText formControlName="username" [readonly]="isEditMode" />
+      <label for="username">Nombre de usuario</label>
+      <input id="username" type="text" pInputText formControlName="username" [readonly]="isEditMode"
+        [attr.aria-describedby]="form.controls.username.invalid && form.controls.username.touched ? 'admin-username-error' : null" />
       @if (form.controls.username.invalid && form.controls.username.touched) {
-        <small class="p-error">Username es obligatorio.</small>
+        <small id="admin-username-error" class="p-error">El nombre de usuario es obligatorio.</small>
       }
     </div>
 
     <div class="field-grid">
-      <label for="email">Email</label>
-      <input id="email" type="email" pInputText formControlName="email" />
+      <label for="email">Correo electrónico</label>
+      <input id="email" type="email" pInputText formControlName="email"
+        [attr.aria-describedby]="form.controls.email.invalid && form.controls.email.touched ? 'admin-email-error' : null" />
       @if (form.controls.email.invalid && form.controls.email.touched) {
-        <small class="p-error">Ingresa un email válido.</small>
+        <small id="admin-email-error" class="p-error">Ingresa un correo electrónico válido.</small>
       }
     </div>
 
     @if (!isEditMode) {
       <div class="field-grid">
-        <label for="password">Password</label>
-        <input id="password" type="password" pInputText formControlName="password" minlength="12" maxlength="256" autocomplete="new-password" />
+        <label for="password">Contraseña</label>
+        <input id="password" type="password" pInputText formControlName="password" minlength="12" maxlength="256"
+          autocomplete="new-password" aria-describedby="admin-password-help" />
         @if (form.controls.password.invalid && form.controls.password.touched) {
-          <small class="p-error">La contraseña debe tener entre 12 y 256 caracteres.</small>
+          <small id="admin-password-help" class="p-error">La contraseña debe tener entre 12 y 256 caracteres.</small>
+        } @else {
+          <small id="admin-password-help">Entre 12 y 256 caracteres.</small>
         }
       </div>
     }
 
     <div class="field-grid">
-      <label for="role">Rol</label>
+      <label id="admin-role-label" for="role">Rol</label>
       <p-select
         inputId="role"
+        ariaLabelledBy="admin-role-label"
         [options]="roles()"
         optionLabel="name"
         optionValue="id"
         formControlName="roleId"
         placeholder="Selecciona un rol"
+        emptyMessage="No hay roles disponibles."
       ></p-select>
     </div>
 
     <div class="field-grid">
-      <label for="establishment">Establishment</label>
+      <label id="admin-establishment-label" for="establishment">Establecimiento</label>
       <p-select
         inputId="establishment"
+        ariaLabelledBy="admin-establishment-label"
         [options]="establishmentOptions()"
         optionLabel="label"
         optionValue="id"
         formControlName="establishmentId"
-        placeholder="Selecciona establishment"
+        placeholder="Selecciona un establecimiento"
+        emptyMessage="No hay establecimientos disponibles."
         (onChange)="onEstablishmentChange($event.value)"
       ></p-select>
     </div>
 
     <div class="field-grid">
-      <label for="emissionPoint">Emission Point</label>
+      <label id="admin-emission-point-label" for="emissionPoint">Punto de emisión</label>
       <p-select
         inputId="emissionPoint"
+        ariaLabelledBy="admin-emission-point-label"
         [options]="emissionPointOptions()"
         optionLabel="label"
         optionValue="id"
         formControlName="emissionPointId"
-        placeholder="Selecciona emission point"
+        [placeholder]="form.controls.establishmentId.value ? 'Selecciona un punto de emisión' : 'Elige un establecimiento'"
+        emptyMessage="No hay puntos de emisión disponibles."
         [disabled]="!form.controls.establishmentId.value"
       ></p-select>
     </div>

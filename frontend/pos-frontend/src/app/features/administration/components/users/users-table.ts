@@ -12,6 +12,7 @@ import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { resolveHttpErrorMessage } from '../../../../core/utils/http-error-normalizer';
 import { Role } from '../../models/role.model';
+import { administrationTablePresentation } from '../administration-table-presentation';
 import { User } from '../../models/user.model';
 import { RoleService } from '../../services/role.service';
 import { UserService } from '../../services/user.service';
@@ -35,9 +36,9 @@ import { UserDialog, UserDialogSubmit } from './user-dialog';
     RecoveryDialog,
   ],
   templateUrl: './users-table.html',
-  styleUrl: './users-table.scss',
 })
 export class UsersTable implements OnInit {
+  readonly tablePresentation = administrationTablePresentation('Usuarios');
   @Input() canWrite = false;
   @Input() canRecover = false;
 

@@ -40,6 +40,67 @@ export class RolePermissionsDialog implements OnChanges {
   readonly loading = signal(false);
   readonly errorMessage = signal('');
   readonly permissions = signal<RolePermission[]>([]);
+  readonly groupLabels: Readonly<Record<string, string>> = {
+    AUTH_PROBE: 'Comprobación de acceso',
+    CATALOG_CATEGORIES: 'Categorías',
+    CATALOG_PRODUCTS: 'Productos',
+    CATALOG: 'Catálogo',
+    OP_STRUCTURE: 'Estructura operativa',
+    ADMIN_USERS: 'Usuarios',
+    ADMIN_ROLES: 'Roles',
+    USERS: 'Recuperación de usuarios',
+    CASH: 'Caja',
+    CUSTOMERS: 'Clientes',
+    FISCAL: 'Configuración fiscal',
+    INVENTORY: 'Inventario',
+    PURCHASES: 'Compras',
+    SRI: 'Documentos electrónicos',
+    SUPPLIERS: 'Proveedores',
+    POS: 'Punto de venta',
+    REPORTS: 'Reportes',
+    OTROS: 'Otros',
+  };
+
+  private readonly permissionDescriptions: Readonly<Record<string, string>> = {
+    AUTH_PROBE_ADMIN: 'Comprobar el acceso de administrador',
+    AUTH_PROBE_CASHIER: 'Comprobar el acceso de cajero',
+    AUTH_PROBE_SUPERVISOR: 'Comprobar el acceso de supervisor',
+    [PERMISSIONS.catalogCategoriesRead]: 'Consultar categorías',
+    [PERMISSIONS.catalogCategoriesWrite]: 'Administrar categorías',
+    [PERMISSIONS.catalogProductsRead]: 'Consultar productos',
+    [PERMISSIONS.catalogProductsWrite]: 'Administrar productos',
+    [PERMISSIONS.catalogProductPricesBatch]: 'Actualizar precios del catálogo por lotes',
+    [PERMISSIONS.operationalStructureRead]: 'Consultar la estructura operativa',
+    [PERMISSIONS.operationalStructureWrite]: 'Administrar la estructura operativa',
+    [PERMISSIONS.adminUsersRead]: 'Consultar usuarios',
+    [PERMISSIONS.adminUsersWrite]: 'Administrar usuarios',
+    [PERMISSIONS.adminRolesRead]: 'Consultar roles y permisos',
+    [PERMISSIONS.adminRolesWrite]: 'Administrar roles y permisos',
+    [PERMISSIONS.usersRecoveryManage]: 'Gestionar la recuperación asistida de usuarios',
+    [PERMISSIONS.cashSessionsRead]: 'Consultar sesiones de caja',
+    [PERMISSIONS.cashSessionsWrite]: 'Administrar sesiones de caja',
+    [PERMISSIONS.customersRead]: 'Consultar clientes',
+    [PERMISSIONS.customersWrite]: 'Administrar clientes',
+    [PERMISSIONS.suppliersRead]: 'Consultar proveedores',
+    [PERMISSIONS.suppliersWrite]: 'Administrar proveedores',
+    [PERMISSIONS.purchasesRead]: 'Consultar recepciones de compra',
+    [PERMISSIONS.purchasesWrite]: 'Registrar recepciones de compra',
+    [PERMISSIONS.inventoryRead]: 'Consultar inventario',
+    [PERMISSIONS.inventoryWrite]: 'Administrar inventario',
+    [PERMISSIONS.posSalesCreate]: 'Registrar ventas en el punto de venta',
+    [PERMISSIONS.posSalesVoid]: 'Anular ventas en el punto de venta',
+    [PERMISSIONS.reportsSalesRead]: 'Consultar reportes de ventas',
+    [PERMISSIONS.sriDocumentsSign]: 'Firmar documentos electrónicos',
+    [PERMISSIONS.sriDocumentsSubmit]: 'Enviar y consultar documentos electrónicos en el SRI',
+    [PERMISSIONS.fiscalSettingsRead]: 'Consultar la configuración fiscal y empresarial',
+    [PERMISSIONS.fiscalSettingsWrite]: 'Administrar la configuración fiscal y empresarial',
+  };
+
+  permissionTitle(permission: RolePermission): string {
+    const description = permission.description?.trim() ?? '';
+    return (Object.hasOwn(this.permissionDescriptions, permission.code) ? this.permissionDescriptions[permission.code] : '')
+      || (description === permission.code ? '' : description);
+  }
 
   readonly groupedPermissions = computed<PermissionGroup[]>(() => {
     const groups = new Map<string, RolePermission[]>();

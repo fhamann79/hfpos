@@ -1,0 +1,51 @@
+:is(.administration-dialog, app-administration-page app-recovery-dialog .p-dialog) {
+  max-width: calc(100vw - 1rem);
+  border-radius: 8px;
+
+  .p-dialog-header { gap: 0.5rem; }
+  .p-dialog-title { font-size: 1.125rem; font-weight: 650; overflow-wrap: anywhere; }
+  .p-dialog-content { min-width: 0; overflow-wrap: anywhere; }
+  .p-dialog-header, .p-dialog-content, .p-dialog-footer {
+    padding-inline: clamp(0.75rem, 4%, 1.25rem);
+  }
+  .p-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+
+  .p-confirmdialog-icon { color: #a16207; margin-inline-end: 0.5rem; }
+
+  .p-checkbox {
+    --p-checkbox-width: 1.25rem;
+    --p-checkbox-height: 1.25rem;
+    --p-checkbox-border-radius: 4px;
+    --p-checkbox-hover-border-color: #3730a3;
+    --p-checkbox-focus-border-color: #3730a3;
+    --p-checkbox-focus-ring-width: 2px;
+    --p-checkbox-focus-ring-style: solid;
+    --p-checkbox-focus-ring-color: #3730a3;
+    --p-checkbox-focus-ring-offset: 2px;
+    --p-checkbox-icon-size: 0.85rem;
+    --p-checkbox-icon-checked-color: #fff;
+    flex: 0 0 1.25rem;
+  }
+
+  .p-checkbox .p-checkbox-box { border: 1px solid #64748b; background: #fff; }
+  .p-checkbox-checked .p-checkbox-box { border-color: #3730a3; background: #3730a3; }
+  .p-checkbox.p-disabled .p-checkbox-box { border-color: #64748b; background: #64748b; }
+
+  .administration-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; }
+  .administration-form--user { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+  .field-grid { display: grid; align-content: start; gap: 0.35rem; min-width: 0; }
+  .field-grid label { font-size: 0.875rem; font-weight: 600; }
+  .field-grid small { color: #475569; }
+  .field-grid .p-error { color: #b91c1c; }
+  .field-grid .p-select { width: 100%; }
+
+  .field-checkbox { display: flex; align-items: center; gap: 0.5rem; }
+  .dialog-actions {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+}

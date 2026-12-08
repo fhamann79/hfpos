@@ -16,7 +16,6 @@ export type RoleDialogSubmit =
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, DialogModule, InputTextModule, CheckboxModule, ButtonModule],
   templateUrl: './role-dialog.html',
-  styleUrl: './role-dialog.scss',
 })
 export class RoleDialog implements OnChanges {
   private readonly fb = inject(FormBuilder);

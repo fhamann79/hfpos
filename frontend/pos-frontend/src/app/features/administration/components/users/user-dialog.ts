@@ -32,7 +32,6 @@ export type UserDialogSubmit =
     ButtonModule,
   ],
   templateUrl: './user-dialog.html',
-  styleUrl: './user-dialog.scss',
 })
 export class UserDialog implements OnChanges, OnDestroy {
   private readonly fb = inject(FormBuilder);
