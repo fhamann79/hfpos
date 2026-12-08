@@ -34,6 +34,7 @@ interface TransferLine {
 
 function productSearchState(id: number) {
   const presentation: AutoCompletePassThrough = {
+    pcInputText: { root: { 'aria-describedby': `transfer-selected-code-${id}` } },
     list: { 'aria-label': 'Productos con stock en origen' },
     option: options => {
       const product = (options as { context?: { option?: InventoryTransferProduct } }).context?.option;
@@ -181,7 +182,9 @@ export class InventoryTransferPanel implements OnInit, OnChanges, OnDestroy {
     this.clearProductSearch(line.id);
     state.text.set(typeof value === 'string' ? value : '');
     if (product) {
-      this.selectedProducts.update(items => [...items.filter(item => item.productId !== product.productId), product]);
+      this.selectedProducts.update(items => [
+        ...items.filter(item => item.productId !== product.productId), { ...product },
+      ]);
     }
     if (line.productId !== (product?.productId ?? null)) {
       line.productId = product?.productId ?? null;
@@ -242,18 +245,21 @@ export class InventoryTransferPanel implements OnInit, OnChanges, OnDestroy {
     const scope = operationScope(this.auth);
     const ids = [...new Set(this.lines.flatMap(line => line.productId === null ? [] : [line.productId]))];
     if (!ids.length) return;
+    const requestedSelections = new Map(this.selectedProducts().map(product => [product.productId, product]));
     this.stockRefresh = forkJoin(ids.map(id => this.inventory.getStocks(null, id, false, 1, 1))).subscribe({
       next: pages => {
         if (scope !== operationScope(this.auth)) return;
         const selected = new Set(this.lines.map(line => line.productId));
         const stocks = new Map(pages.flatMap(page => page.items).map(stock => [stock.productId, stock]));
         this.selectedProducts.update(items => {
-          const previous = new Map(items.map(item => [item.productId, item]));
+          const current = new Map(items.map(item => [item.productId, item]));
+          // A fresh selection of the same ID can already carry a newer balance.
+          const unchangedIds = ids.filter(id => current.get(id) === requestedSelections.get(id));
           return [
-            ...items.filter(item => !ids.includes(item.productId)),
-            ...ids.flatMap(id => {
+            ...items.filter(item => !unchangedIds.includes(item.productId)),
+            ...unchangedIds.flatMap(id => {
               const stock = stocks.get(id);
-              const product = previous.get(id);
+              const product = current.get(id);
               return selected.has(id) && stock ? [{
                 productId: id, productName: stock.productName, quantity: stock.quantity, isActive: stock.isActive,
                 barcode: product?.barcode ?? null, internalCode: product?.internalCode ?? null,

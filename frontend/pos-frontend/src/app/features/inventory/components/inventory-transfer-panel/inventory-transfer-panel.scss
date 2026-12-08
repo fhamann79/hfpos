@@ -57,10 +57,27 @@
   overflow-wrap: anywhere;
 }
 .transfer-line > p-button { margin-top: 1.35rem; }
-.transfer-product { position: relative; }
+.transfer-product p-autocomplete { position: relative; }
+
+// Size the positioning wrapper before PrimeNG chooses the overlay's alignment.
+:host ::ng-deep .transfer-product {
+  .p-overlay, .p-autocomplete-overlay { width: 100%; }
+  .p-autocomplete-list-container { overflow: auto; }
+  .p-autocomplete-list { margin: 0; padding: .25rem; list-style: none; }
+  .p-autocomplete-option { white-space: normal; }
+  .p-autocomplete-option[data-p-focused='true'], .p-autocomplete-option.p-focus {
+    background: #eef2ff !important;
+    outline: 2px solid #6366f1;
+    outline-offset: -2px;
+  }
+  .p-autocomplete-empty-message { padding: .65rem; color: #475569; }
+}
+
 .transfer-product-option { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
-.transfer-product-option small, .transfer-lookup-status, .transfer-empty { color: #475569; }
-.transfer-lookup-status { min-height: 1rem; font-size: .75rem; overflow-wrap: anywhere; }
+.transfer-product-option small, .transfer-selected-code, .transfer-lookup-status, .transfer-empty { color: #475569; }
+.transfer-selected-code, .transfer-lookup-status { font-size: .75rem; overflow-wrap: anywhere; }
+.transfer-selected-code:empty { display: none; }
+.transfer-lookup-status { min-height: 1rem; }
 .transfer-lookup-status:empty { min-height: 0; }
 .transfer-empty { margin: 0; padding: .75rem 0; }
 .transfer-lines-heading, .transfer-history-header, .transfer-actions {

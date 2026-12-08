@@ -155,17 +155,6 @@
                   </span>
                 </label>
 
-                <label class="filter-field">
-                  <span>Número de producto</span>
-                  <input
-                    pInputText
-                    type="number"
-                    [ngModel]="stockProductId"
-                    (ngModelChange)="stockProductId = parseNullableNumber($event)"
-                    placeholder="Todos"
-                  />
-                </label>
-
                 <label class="toggle-field">
                   <input class="inventory-stock-toggle" type="checkbox" [(ngModel)]="stockOnlyPositive" />
                   <span>Solo con stock</span>
@@ -182,6 +171,14 @@
                   ></p-button>
                 </div>
               </div>
+              <details class="stock-advanced-filter" [open]="stockProductId !== null">
+                <summary>Filtro avanzado</summary>
+                <label class="filter-field">
+                  <span>Número de producto</span>
+                  <input pInputText type="number" [ngModel]="stockProductId"
+                    (ngModelChange)="stockProductId = parseNullableNumber($event)" placeholder="Todos" />
+                </label>
+              </details>
             </div>
 
             @if (stockError()) {
@@ -226,7 +223,6 @@
                   <td>
                     <div class="product-stack">
                       <strong class="product-name">{{ stock.productName }}</strong>
-                      <small>Producto n.º {{ stock.productId }}</small>
                     </div>
                   </td>
                   <td>
@@ -474,7 +470,6 @@
                   </td>
                   <td>
                     <strong class="product-name">{{ movement.productName }}</strong>
-                    <small class="row-hint">Producto n.º {{ movement.productId }}</small>
                   </td>
                   <td>
                     <p-tag

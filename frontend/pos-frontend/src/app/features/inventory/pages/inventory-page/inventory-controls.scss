@@ -91,15 +91,6 @@
       border-inline-start: 0;
       border-radius: 0 6px 6px 0;
     }
-    .p-autocomplete-overlay { width: 100%; }
-    .p-autocomplete-list-container { overflow: auto; }
-    .p-autocomplete-list { margin: 0; padding: .25rem; list-style: none; }
-    .p-autocomplete-option[data-p-focused='true'], .p-autocomplete-option.p-focus {
-      background: #eef2ff !important;
-      outline: 2px solid #6366f1;
-      outline-offset: -2px;
-    }
-    .p-autocomplete-empty-message { padding: .65rem; color: #475569; }
     .p-autocomplete-loader { position: absolute; inset-inline-end: 3rem; top: .75rem; }
 
     .p-toolbar, .p-toolbar-start, .p-toolbar-end {

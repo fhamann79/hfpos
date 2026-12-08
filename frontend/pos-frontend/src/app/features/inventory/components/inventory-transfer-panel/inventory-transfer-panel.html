@@ -51,6 +51,7 @@
             <div class="transfer-field transfer-product">
               <label [id]="'transfer-product-label-' + line.id" [for]="'transfer-product-' + line.id">Producto {{ index + 1 }}</label>
               <p-autocomplete
+                appendTo="self"
                 [inputId]="'transfer-product-' + line.id" [ariaLabelledBy]="'transfer-product-label-' + line.id"
                 [ngModel]="product ?? (line.productId ? 'Producto n.º ' + line.productId : lookup.text())"
                 (ngModelChange)="changeProduct(line, $event)"
@@ -76,6 +77,13 @@
                   </span>
                 </ng-template>
               </p-autocomplete>
+              <small class="transfer-selected-code" [id]="'transfer-selected-code-' + line.id">
+                @if (product && (product.internalCode || product.barcode)) {
+                  @if (product.internalCode) { Código: {{ product.internalCode }} }
+                  @if (product.internalCode && product.barcode) { · }
+                  @if (product.barcode) { Código de barras: {{ product.barcode }} }
+                }
+              </small>
               <small class="transfer-lookup-status" role="status">{{ lookup.status() }}</small>
             </div>
             <div class="transfer-readout">

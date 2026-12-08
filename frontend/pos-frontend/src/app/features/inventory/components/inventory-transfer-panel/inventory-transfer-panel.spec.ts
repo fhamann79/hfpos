@@ -7,7 +7,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthStore } from '../../../../core/stores/auth.store';
-import { InventoryStock, InventoryTransferProduct, StockStatus } from '../../models/inventory-stock.model';
+import { InventoryStock, InventoryStockPage, InventoryTransferProduct, StockStatus } from '../../models/inventory-stock.model';
 import { InventoryService } from '../../services/inventory.service';
 import { InventoryTransferCreateRequest, InventoryTransferDetail } from '../../models/inventory-transfer.model';
 import { InventoryTransferPanel } from './inventory-transfer-panel';
@@ -150,9 +150,11 @@ describe('InventoryTransferPanel', () => {
     panel.ngOnDestroy();
   });
 
-  it('renders one named combobox per line and selects by keyboard without writing', async () => {
+  it('renders one named combobox per line and preserves the codes of a homonym selected by keyboard', async () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
     const { inventory } = configure();
+    const homonym = { ...mouse, productId: 12, internalCode: 'SKU-012', barcode: '000012', quantity: 7 };
+    inventory.getTransferProducts.mockReturnValue(of([mouse, homonym]));
     const fixture = TestBed.createComponent(InventoryTransferPanel);
     fixture.componentRef.setInput('canWrite', true);
     fixture.detectChanges();
@@ -164,7 +166,7 @@ describe('InventoryTransferPanel', () => {
     expect(root.querySelector('#' + input.getAttribute('aria-labelledby'))?.textContent).toBe('Producto 1');
     expect(root.querySelectorAll('.transfer-product input')).toHaveLength(1);
     input.focus();
-    input.value = 'SKU-009';
+    input.value = 'Mouse';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -172,20 +174,63 @@ describe('InventoryTransferPanel', () => {
       expect(option?.textContent).toContain('000019');
       expect(option?.getAttribute('aria-labelledby')).toBe('transfer-option-1-9');
     });
-    expect(inventory.getTransferProducts).toHaveBeenCalledExactlyOnceWith('SKU-009', 30);
-    for (const code of ['ArrowDown', 'Enter']) {
+    expect(inventory.getTransferProducts).toHaveBeenCalledExactlyOnceWith('Mouse', 30);
+    for (const code of ['ArrowDown', 'ArrowDown', 'Enter']) {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: code, code, bubbles: true }));
     }
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(panel.lines[0].productId).toBe(9);
+    expect(panel.lines[0].productId).toBe(12);
     expect(input.value).toBe('Mouse (Inactivo)');
+    const selectedCode = root.querySelector('#' + input.getAttribute('aria-describedby'))?.textContent;
+    expect(selectedCode).toContain('SKU-012');
+    expect(selectedCode).toContain('000012');
+    expect(selectedCode).not.toContain('SKU-009');
     root.querySelector<HTMLButtonElement>('.transfer-lines-heading button')!.click();
     await fixture.whenStable();
     expect(root.querySelectorAll('.transfer-product input')).toHaveLength(2);
-    expect(panel.stockFor(9)).toBe(5);
+    expect(panel.stockFor(12)).toBe(7);
     expect(inventory.createTransfer).not.toHaveBeenCalled();
     fixture.destroy();
+  });
+
+  it('ignores an older refresh and does not overwrite a fresher selection of the same ID', () => {
+    vi.useFakeTimers();
+    const { panel, inventory } = setup();
+    const line = panel.lines[0];
+    const page = (quantity: number): InventoryStockPage => ({
+      items: [{ ...stock, quantity }], page: 1, pageSize: 1, totalItems: 1, totalPages: 1,
+      summary: { totalProducts: 1, outOfStockProducts: 0, lowStockProducts: 0,
+        inactiveProducts: 1, totalInventoryUnits: quantity, totalInventoryValue: 2 * quantity },
+    });
+    panel.searchProducts(line.id, 'Mouse');
+    vi.advanceTimersByTime(300);
+    panel.changeProduct(line, mouse);
+
+    const older = new Subject<InventoryStockPage>();
+    const latest = new Subject<InventoryStockPage>();
+    const concurrent = new Subject<InventoryStockPage>();
+    inventory.getStocks.mockReturnValueOnce(older).mockReturnValueOnce(latest).mockReturnValueOnce(concurrent);
+    panel.ngOnChanges({ stockRevision: new SimpleChange(0, 1, false) });
+    panel.ngOnChanges({ stockRevision: new SimpleChange(1, 2, false) });
+    latest.next(page(4));
+    latest.complete();
+    older.next(page(1));
+    older.complete();
+    expect(panel.stockFor(9)).toBe(4);
+
+    panel.ngOnChanges({ stockRevision: new SimpleChange(2, 3, false) });
+    panel.changeProduct(line, 'Mouse');
+    const newerProduct = { ...mouse, quantity: 8 };
+    inventory.getTransferProducts.mockReturnValueOnce(of([newerProduct]));
+    panel.searchProducts(line.id, 'Mouse');
+    vi.advanceTimersByTime(300);
+    panel.changeProduct(line, newerProduct);
+    concurrent.next(page(2));
+    concurrent.complete();
+    expect(panel.lines[0].productId).toBe(9);
+    expect(panel.stockFor(9)).toBe(8);
+    panel.ngOnDestroy();
   });
 
   it('refreshes selected off-page stock by ID when the page signals a stock change', () => {
