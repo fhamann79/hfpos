@@ -12,6 +12,10 @@ export class CompanyService {
     return this.http.get<Company[]>(this.baseUrl);
   }
 
+  getById(id: number) {
+    return this.http.get<Company>(`${this.baseUrl}/${id}`);
+  }
+
   update(id: number, payload: UpdateCompanyRequest) {
     const { name, timeZoneId } = payload;
     return this.http.put<void>(`${this.baseUrl}/${id}`, { name, timeZoneId });

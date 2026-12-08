@@ -2,26 +2,26 @@
   <header class="transfer-header">
     <div>
       <h3>Transferencias entre establecimientos</h3>
-      <p>Movimientos de stock dentro de la compañía, con trazabilidad en ambos establecimientos.</p>
     </div>
   </header>
 
   @if (canWrite) {
     <div class="transfer-form">
       <h4>Transferir stock</h4>
-      <fieldset [disabled]="intentLocked() || submitLoading()" [attr.inert]="intentLocked() || submitLoading() ? '' : null"
-        style="border: 0; margin: 0; padding: 0; min-width: 0;">
+      <fieldset [disabled]="intentLocked() || submitLoading()" [attr.inert]="intentLocked() || submitLoading() ? '' : null">
       <div class="transfer-fields">
-        <label>
+        <div class="transfer-readout">
           <span>Origen</span>
-          <strong>Establecimiento #{{ auth.establishmentId() }}</strong>
-        </label>
-        <label>
-          <span>Destino</span>
+          <strong>{{ originLabel }}</strong>
+        </div>
+        <div class="transfer-field">
+          <label for="transfer-destination">Destino</label>
           <p-select [options]="destinations()" optionLabel="name" optionValue="id"
+            inputId="transfer-destination" ariaLabel="Establecimiento de destino"
             [ngModel]="destinationId" (ngModelChange)="destinationId = $event; onDraftChanged()"
-            placeholder="Selecciona establecimiento" [showClear]="true"></p-select>
-        </label>
+            placeholder="Selecciona un establecimiento" [showClear]="true" [loading]="destinationsLoading()"
+            emptyMessage="No hay otros establecimientos activos."></p-select>
+        </div>
         <label>
           <span>Referencia</span>
           <input pInputText type="text" maxlength="100" [(ngModel)]="reference"
@@ -31,42 +31,77 @@
 
       @if (destinationsError()) {
         <p-message severity="error" [text]="destinationsError()"></p-message>
+      } @else if (destinationsLoading()) {
+        <span role="status">Cargando destinos…</span>
       }
 
       <div class="transfer-lines">
-        <label>
-          <span>Buscar producto</span>
-          <input pInputText #productSearch type="search" (input)="searchProducts(productSearch.value)" />
-        </label>
-        @if (productError()) {
-          <p-message severity="error" [text]="productError()"></p-message>
+        @if (stockRefreshError()) {
+          <p-message severity="error" [text]="stockRefreshError()"></p-message>
         }
         <div class="transfer-lines-heading">
           <h5>Productos</h5>
           <p-button label="Agregar línea" icon="pi pi-plus" severity="secondary" [outlined]="true"
             (onClick)="addLine()"></p-button>
         </div>
-        @for (line of lines; track line.id) {
+        @for (line of lines; track line.id; let index = $index) {
+          @let lookup = searchState(line.id);
+          @let product = selectedProduct(line.productId);
           <div class="transfer-line">
-            <label>
-              <span>Producto</span>
-              <p-select [options]="productOptions" optionLabel="label" optionValue="value"
-                [ngModel]="line.productId" (ngModelChange)="line.productId = $event; onDraftChanged()"
-                placeholder="Selecciona producto" [loading]="productLoading()" [showClear]="true"></p-select>
-            </label>
-            <label>
+            <div class="transfer-field transfer-product">
+              <label [id]="'transfer-product-label-' + line.id" [for]="'transfer-product-' + line.id">Producto {{ index + 1 }}</label>
+              <p-autocomplete
+                appendTo="self"
+                [inputId]="'transfer-product-' + line.id" [ariaLabelledBy]="'transfer-product-label-' + line.id"
+                [ngModel]="product ?? (line.productId ? 'Producto n.º ' + line.productId : lookup.text())"
+                (ngModelChange)="changeProduct(line, $event)"
+                [suggestions]="lookup.results()" [optionLabel]="productLabel" dataKey="productId" [pt]="lookup.presentation"
+                placeholder="Nombre, código o código de barras"
+                [delay]="0" [dropdown]="true" dropdownAriaLabel="Ver productos con stock en origen"
+                [disabled]="intentLocked() || submitLoading()"
+                [showEmptyMessage]="!!lookup.status()"
+                [emptyMessage]="lookup.status() || 'No se encontraron productos con stock en origen.'"
+                searchMessage="{0} resultados disponibles" emptySelectionMessage="Ningún producto seleccionado"
+                selectionMessage="{0} productos seleccionados"
+                (completeMethod)="searchProducts(line.id, $event.query)"
+                (onBlur)="cancelPendingSearch(line.id)"
+                (onInputKeydown)="$event.key === 'Escape' && clearProductSearch(line.id)">
+                <ng-template #item let-item>
+                  <span class="transfer-product-option" [id]="'transfer-option-' + line.id + '-' + item.productId">
+                    <strong>{{ productLabel(item) }}</strong>
+                    <small>
+                      @if (item.internalCode) { Código: {{ item.internalCode }} · }
+                      @if (item.barcode) { Código de barras: {{ item.barcode }} · }
+                      {{ item.quantity }} disponibles
+                    </small>
+                  </span>
+                </ng-template>
+              </p-autocomplete>
+              <small class="transfer-selected-code" [id]="'transfer-selected-code-' + line.id">
+                @if (product && (product.internalCode || product.barcode)) {
+                  @if (product.internalCode) { Código: {{ product.internalCode }} }
+                  @if (product.internalCode && product.barcode) { · }
+                  @if (product.barcode) { Código de barras: {{ product.barcode }} }
+                }
+              </small>
+              <small class="transfer-lookup-status" role="status">{{ lookup.status() }}</small>
+            </div>
+            <div class="transfer-readout">
               <span>Disponible en origen</span>
-              <strong>{{ stockFor(line.productId) }}</strong>
-            </label>
-            <label>
-              <span>Cantidad</span>
-              <p-inputnumber [ngModel]="line.quantity"
+              <strong>{{ product?.quantity ?? '—' }}</strong>
+            </div>
+            <div class="transfer-field">
+              <label [for]="'transfer-quantity-' + line.id">Cantidad</label>
+              <p-inputnumber [inputId]="'transfer-quantity-' + line.id"
+                [ariaLabel]="'Cantidad del producto ' + (index + 1)" [ngModel]="line.quantity"
                 (ngModelChange)="line.quantity = $event; onDraftChanged()"
                 [min]="0.0001" [maxFractionDigits]="4" [minFractionDigits]="0"></p-inputnumber>
-            </label>
-            <p-button icon="pi pi-trash" severity="secondary" [text]="true"
-              ariaLabel="Quitar línea" (onClick)="removeLine(line.id)"></p-button>
+            </div>
+            <p-button icon="pi pi-trash" severity="danger" [text]="true"
+              [ariaLabel]="'Quitar línea ' + (index + 1)" title="Quitar línea" (onClick)="removeLine(line.id)"></p-button>
           </div>
+        } @empty {
+          <p class="transfer-empty">No hay productos en la transferencia.</p>
         }
       </div>
 
@@ -91,32 +126,34 @@
       </footer>
     </div>
   } @else {
-    <p-message severity="info" text="Puedes consultar transferencias; para registrar una se requiere INVENTORY_WRITE."></p-message>
+    <p-message severity="info" text="Puedes consultar el historial, pero no tienes permiso para registrar transferencias."></p-message>
   }
 
   <div class="transfer-history">
     <header class="transfer-history-header">
       <div>
         <h4>Historial</h4>
-        <span>{{ totalItems() }} transferencias</span>
+        <span>{{ totalItems() === 1 ? '1 transferencia' : totalItems() + ' transferencias' }}</span>
       </div>
       <p-button label="Actualizar" icon="pi pi-refresh" severity="secondary" [outlined]="true"
         [loading]="historyLoading()" (onClick)="applyFilters()"></p-button>
     </header>
-    <div class="transfer-filters">
-      <label><span>Desde</span><input pInputText type="date" [(ngModel)]="from" /></label>
-      <label><span>Hasta</span><input pInputText type="date" [(ngModel)]="to" /></label>
-      <label><span>Buscar</span><input pInputText type="text" [(ngModel)]="search"
+    <form class="transfer-filters" (ngSubmit)="applyFilters()">
+      <label><span>Desde</span><input pInputText type="date" name="from" [(ngModel)]="from" /></label>
+      <label><span>Hasta</span><input pInputText type="date" name="to" [(ngModel)]="to" /></label>
+      <label><span>Buscar</span><input pInputText type="search" name="search" [(ngModel)]="search"
         placeholder="Referencia o establecimiento" /></label>
-      <p-button label="Buscar" icon="pi pi-search" (onClick)="applyFilters()"></p-button>
-    </div>
+      <p-button type="submit" label="Buscar" icon="pi pi-search"></p-button>
+    </form>
     @if (historyError()) {
       <p-message severity="error" [text]="historyError()"></p-message>
     }
-    <p-table [value]="transfers()" [loading]="historyLoading()" [paginator]="true"
+    @if (historyLoading()) { <span role="status">Cargando transferencias…</span> }
+    <p-table [pt]="historyTable" [value]="transfers()" [loading]="historyLoading()" [paginator]="true"
       [lazy]="true" [lazyLoadOnInit]="false" [first]="first" [rows]="pageSize"
       [totalRecords]="totalItems()" [rowsPerPageOptions]="[10, 25, 50, 100]"
-      responsiveLayout="scroll" [tableStyle]="{ 'min-width': '56rem' }"
+      [showCurrentPageReport]="true" currentPageReportTemplate="{first}–{last} de {totalRecords}"
+      responsiveLayout="scroll" [tableStyle]="{ 'min-width': '49rem' }"
       (onLazyLoad)="onLazyLoad($event)">
       <ng-template pTemplate="header">
         <tr><th>Fecha</th><th>Dirección</th><th>Origen</th><th>Destino</th>
@@ -136,16 +173,19 @@
         </tr>
       </ng-template>
       <ng-template pTemplate="emptymessage">
-        <tr><td colspan="8">No hay transferencias para estos filtros.</td></tr>
+        @if (!historyLoading() && !historyError()) {
+          <tr><td colspan="8"><div class="empty-state">No hay transferencias para estos filtros.</div></td></tr>
+        }
       </ng-template>
     </p-table>
   </div>
 </section>
 
-<p-dialog header="Detalle de transferencia" [modal]="true" [(visible)]="detailVisible"
-  [style]="{ width: 'min(56rem, 96vw)' }">
+<p-dialog header="Detalle de transferencia" styleClass="inventory-dialog" [modal]="true"
+  [visible]="detailVisible" (visibleChange)="!$event && closeDetail()"
+  [closeAriaLabel]="'Cerrar detalle de transferencia'" [style]="{ width: 'min(56rem, 94vw)' }">
   @if (detailLoading()) {
-    <p>Cargando transferencia...</p>
+    <p role="status">Cargando transferencia…</p>
   } @else if (detailError()) {
     <p-message severity="error" [text]="detailError()"></p-message>
   } @else if (detail(); as transfer) {
@@ -159,7 +199,7 @@
         <div><small>Referencia</small><strong>{{ transfer.reference ?? '-' }}</strong></div>
       </div>
       @if (transfer.notes) { <p class="transfer-detail-notes">{{ transfer.notes }}</p> }
-      <p-table [value]="transfer.items" responsiveLayout="scroll"
+      <p-table [pt]="detailTable" [value]="transfer.items" responsiveLayout="scroll"
         [tableStyle]="{ 'min-width': '44rem' }">
         <ng-template pTemplate="header">
           <tr><th>Producto</th><th>Cantidad</th><th>Origen antes → después</th>

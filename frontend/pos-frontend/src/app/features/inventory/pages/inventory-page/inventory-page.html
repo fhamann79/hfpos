@@ -1,9 +1,7 @@
 <div class="inventory-page">
   <header class="inventory-hero">
     <div class="hero-copy">
-      <span class="eyebrow">Operación de inventario</span>
       <h2>Inventario</h2>
-      <p>Supervisa disponibilidad, alertas operativas y trazabilidad de movimientos.</p>
     </div>
 
     <div class="hero-actions">
@@ -11,13 +9,13 @@
         @for (item of contextItems(); track item.label) {
           <span class="context-chip">
             <small>{{ item.label }}</small>
-            <strong>{{ item.value ?? 'N/D' }}</strong>
+            <strong>{{ item.value ?? 'No disponible' }}</strong>
           </span>
         }
       </div>
 
       <p-button
-        label="Refrescar"
+        label="Actualizar inventario"
         icon="pi pi-refresh"
         severity="secondary"
         [outlined]="true"
@@ -30,8 +28,8 @@
   @if (!canReadInventory()) {
     <p-message severity="warn" text="No tienes permisos para consultar inventario."></p-message>
   } @else {
-    <p-tabs value="visibility" styleClass="inventory-workspace">
-      <p-tablist>
+    <p-tabs value="visibility" class="inventory-workspace">
+      <p-tablist aria-label="Vistas de inventario">
         <p-tab value="visibility">
           <i class="pi pi-chart-line"></i>
           <span>Visibilidad</span>
@@ -54,7 +52,7 @@
                 <span class="health-icon"><i class="pi pi-box"></i></span>
                 <div>
                   <small>Total productos</small>
-                  <strong>{{ totalProducts() }}</strong>
+                  <strong>{{ stockLoading() || stockError() ? '—' : totalProducts() }}</strong>
                 </div>
               </div>
             </p-card>
@@ -64,7 +62,7 @@
                 <span class="health-icon"><i class="pi pi-dollar"></i></span>
                 <div>
                   <small>Valor inventario</small>
-                  <strong>{{ totalInventoryValue() | currency: 'USD' }}</strong>
+                  <strong>{{ stockLoading() || stockError() ? '—' : (totalInventoryValue() | currency: 'USD') }}</strong>
                   <span>Costo referencial por producto</span>
                 </div>
               </div>
@@ -75,7 +73,7 @@
                 <span class="health-icon"><i class="pi pi-times-circle"></i></span>
                 <div>
                   <small>Sin stock</small>
-                  <strong>{{ outOfStockProducts() }}</strong>
+                  <strong>{{ stockLoading() || stockError() ? '—' : outOfStockProducts() }}</strong>
                 </div>
               </div>
             </p-card>
@@ -85,8 +83,7 @@
                 <span class="health-icon"><i class="pi pi-exclamation-triangle"></i></span>
                 <div>
                   <small>Stock bajo</small>
-                  <strong>{{ lowStockProducts() }}</strong>
-                  <span>Segun stock minimo configurado por producto</span>
+                  <strong>{{ stockLoading() || stockError() ? '—' : lowStockProducts() }}</strong>
                 </div>
               </div>
             </p-card>
@@ -96,7 +93,7 @@
                 <span class="health-icon"><i class="pi pi-ban"></i></span>
                 <div>
                   <small>Inactivos</small>
-                  <strong>{{ inactiveProducts() }}</strong>
+                  <strong>{{ stockLoading() || stockError() ? '—' : inactiveProducts() }}</strong>
                 </div>
               </div>
             </p-card>
@@ -106,7 +103,11 @@
                 <span class="health-icon"><i class="pi pi-history"></i></span>
                 <div>
                   <small>Último movimiento</small>
-                  @if (lastMovement(); as movement) {
+                  @if (movementsLoading()) {
+                    <strong>—</strong>
+                  } @else if (movementsError()) {
+                    <strong>No disponible</strong>
+                  } @else if (lastMovement(); as movement) {
                     <strong>{{ movementTypeName(movement.type) }}</strong>
                     <span>{{ movement.productName }} · {{ formatBusinessDateTime(movement.createdAt) }}</span>
                   } @else {
@@ -123,7 +124,6 @@
               <ng-template #start>
                 <div>
                   <h3>Stock actual</h3>
-                  <span class="text-muted">Explora disponibilidad por producto y categoría.</span>
                 </div>
               </ng-template>
               <ng-template #end>
@@ -143,33 +143,21 @@
                 <i class="pi pi-sliders-h"></i>
                 <div>
                   <strong>Explorar stock</strong>
-                  <span>Filtra sin cambiar el contexto operativo aplicado por backend.</span>
                 </div>
               </div>
 
               <div class="filter-bar filter-bar--stock">
                 <label class="filter-field filter-field--search">
-                  <span>Buscar producto o categoría</span>
+                  <span>Buscar stock</span>
                   <span class="input-shell">
                     <i class="pi pi-search"></i>
-                    <input pInputText type="text" [(ngModel)]="stockSearch" placeholder="Nombre o categoría" />
+                    <input pInputText type="search" [(ngModel)]="stockSearch" placeholder="Nombre, categoría, código o barras" />
                   </span>
                 </label>
 
-                <label class="filter-field">
-                  <span>Producto</span>
-                  <input
-                    pInputText
-                    type="number"
-                    [ngModel]="stockProductId"
-                    (ngModelChange)="stockProductId = parseNullableNumber($event)"
-                    placeholder="productId"
-                  />
-                </label>
-
                 <label class="toggle-field">
+                  <input class="inventory-stock-toggle" type="checkbox" [(ngModel)]="stockOnlyPositive" />
                   <span>Solo con stock</span>
-                  <p-toggleswitch [(ngModel)]="stockOnlyPositive" inputId="stock-only-positive"></p-toggleswitch>
                 </label>
 
                 <div class="filter-actions">
@@ -183,14 +171,24 @@
                   ></p-button>
                 </div>
               </div>
+              <details class="stock-advanced-filter" [open]="stockProductId !== null">
+                <summary>Filtro avanzado</summary>
+                <label class="filter-field">
+                  <span>Número de producto</span>
+                  <input pInputText type="number" [ngModel]="stockProductId"
+                    (ngModelChange)="stockProductId = parseNullableNumber($event)" placeholder="Todos" />
+                </label>
+              </details>
             </div>
 
             @if (stockError()) {
-              <p-message severity="error" text="No se pudo cargar el stock actual"></p-message>
+              <p-message severity="error" [text]="stockError()"></p-message>
             }
+            @if (stockLoading()) { <span class="loading-status" role="status">Cargando stock…</span> }
 
             <p-table
               styleClass="professional-table stock-table"
+              [pt]="stockTable"
               [value]="stocks()"
               [loading]="stockLoading()"
               [paginator]="true"
@@ -200,16 +198,18 @@
               [rows]="stockRows"
               [totalRecords]="totalStockItems()"
               [rowsPerPageOptions]="[10, 30, 50, 100, 200]"
+              [showCurrentPageReport]="true"
+              currentPageReportTemplate="{first}–{last} de {totalRecords}"
               (onLazyLoad)="onStocksLazyLoad($event)"
               responsiveLayout="scroll"
-              [tableStyle]="{ 'min-width': '92rem' }"
+              [tableStyle]="{ 'min-width': '56rem' }"
             >
               <ng-template pTemplate="header">
                 <tr>
                   <th>Producto</th>
                   <th>Categoría</th>
                   <th class="numeric-column">Cantidad</th>
-                  <th class="numeric-column">Minimo</th>
+                  <th class="numeric-column">Mínimo</th>
                   <th class="numeric-column">Costo unitario</th>
                   <th class="numeric-column">Valor inventario</th>
                   <th>Riesgo</th>
@@ -223,12 +223,10 @@
                   <td>
                     <div class="product-stack">
                       <strong class="product-name">{{ stock.productName }}</strong>
-                      <small>productId {{ stock.productId }}</small>
                     </div>
                   </td>
                   <td>
                     <span class="muted-cell">{{ stock.categoryName }}</span>
-                    <small class="row-hint">categoryId {{ stock.categoryId }}</small>
                   </td>
                   <td class="numeric-column">
                     <strong class="quantity-value" [class.quantity-empty]="stock.quantity <= 0">{{ stock.quantity }}</strong>
@@ -267,15 +265,14 @@
               </ng-template>
 
               <ng-template pTemplate="emptymessage">
-                <tr>
+                @if (!stockLoading() && !stockError()) { <tr>
                   <td colspan="9">
                     <div class="empty-state">
                       <i class="pi pi-inbox"></i>
                       <strong>No hay productos que coincidan con los filtros aplicados.</strong>
-                      <span>Prueba con otro término, limpia el productId o desactiva “Solo con stock”.</span>
                     </div>
                   </td>
-                </tr>
+                </tr> }
               </ng-template>
             </p-table>
           </section>
@@ -305,7 +302,7 @@
                 <div>
                   <i class="pi pi-filter"></i>
                   <strong>Inspeccionando kardex de {{ product.productName }}</strong>
-                  <span>productId {{ product.productId }} · {{ product.categoryName }}</span>
+                  <span>{{ product.categoryName }}</span>
                 </div>
                 <p-button
                   label="Limpiar enfoque"
@@ -322,7 +319,6 @@
                 <i class="pi pi-search"></i>
                 <div>
                   <strong>Analizar movimientos</strong>
-                  <span>Combina producto, tipo, origen, usuario y fechas para investigar trazabilidad.</span>
                 </div>
               </div>
 
@@ -335,14 +331,15 @@
                   </span>
                 </label>
 
-                <label class="filter-field">
-                  <span>Producto</span>
-                  <input pInputText #movementProductSearch type="search" placeholder="Buscar producto"
+                <div class="filter-field">
+                  <label for="movement-product-search">Buscar producto</label>
+                  <input pInputText #movementProductSearch id="movement-product-search" type="search" placeholder="Nombre, código o barras"
                     (input)="searchProductOptions(movementProductSearch.value)" />
                   @if (lookupError()) {
                     <p-message severity="error" [text]="lookupError()"></p-message>
                   }
                   <p-select
+                    ariaLabel="Seleccionar producto para el kardex" emptyMessage="No hay productos para esta búsqueda."
                     [options]="productOptions()"
                     [loading]="lookupLoading()"
                     [(ngModel)]="movementProductId"
@@ -351,11 +348,12 @@
                     placeholder="Todos"
                     [showClear]="true"
                   ></p-select>
-                </label>
+                </div>
 
                 <label class="filter-field">
                   <span>Tipo</span>
                   <p-select
+                    ariaLabel="Tipo de movimiento"
                     [options]="movementTypeOptions"
                     [(ngModel)]="movementType"
                     optionLabel="label"
@@ -368,6 +366,7 @@
                 <label class="filter-field">
                   <span>Origen</span>
                   <p-select
+                    ariaLabel="Origen del movimiento"
                     [options]="sourceTypeOptions"
                     [(ngModel)]="movementSourceType"
                     optionLabel="label"
@@ -378,7 +377,7 @@
                 </label>
 
                 <label class="filter-field filter-field--small">
-                  <span>Source ID</span>
+                  <span>N.º de origen</span>
                   <input
                     pInputText
                     type="number"
@@ -389,13 +388,13 @@
                 </label>
 
                 <label class="filter-field filter-field--small">
-                  <span>Usuario</span>
+                  <span>N.º de usuario</span>
                   <input
                     pInputText
                     type="number"
                     [ngModel]="movementUserId"
                     (ngModelChange)="movementUserId = parseNullableNumber($event)"
-                    placeholder="userId"
+                    placeholder="Todos"
                   />
                 </label>
 
@@ -423,11 +422,13 @@
             </div>
 
             @if (movementsError()) {
-              <p-message severity="error" text="No se pudo cargar el kardex"></p-message>
+              <p-message severity="error" [text]="movementsError()"></p-message>
             }
+            @if (movementsLoading()) { <span class="loading-status" role="status">Cargando movimientos…</span> }
 
             <p-table
               styleClass="professional-table kardex-table"
+              [pt]="movementTable"
               [value]="movements()"
               [loading]="movementsLoading()"
               [paginator]="true"
@@ -438,9 +439,9 @@
               [totalRecords]="totalMovementItems()"
               [rowsPerPageOptions]="[10, 25, 50, 100]"
               [showCurrentPageReport]="true"
-              currentPageReportTemplate="{first} - {last} de {totalRecords}"
+              currentPageReportTemplate="{first}–{last} de {totalRecords}"
               responsiveLayout="scroll"
-              [tableStyle]="{ 'min-width': '112rem' }"
+              [tableStyle]="{ 'min-width': '66rem' }"
               (onLazyLoad)="onMovementsLazyLoad($event)"
             >
               <ng-template pTemplate="header">
@@ -449,8 +450,8 @@
                   <th>Producto</th>
                   <th>Tipo</th>
                   <th>Origen</th>
-                  <th>sourceId</th>
-                  <th>sourceLineId</th>
+                  <th>N.º de origen</th>
+                  <th>N.º de línea</th>
                   <th class="numeric-column">Cantidad</th>
                   <th>Stock</th>
                   <th>Usuario</th>
@@ -469,7 +470,6 @@
                   </td>
                   <td>
                     <strong class="product-name">{{ movement.productName }}</strong>
-                    <small class="row-hint">productId {{ movement.productId }}</small>
                   </td>
                   <td>
                     <p-tag
@@ -492,7 +492,7 @@
                       <strong>{{ movement.stockAfter }}</strong>
                     </span>
                   </td>
-                  <td>userId {{ movement.userId }}</td>
+                  <td>{{ movement.userId }}</td>
                   <td>
                     <span class="reference-cell">
                       <strong>{{ movement.reference ?? '-' }}</strong>
@@ -503,11 +503,12 @@
                   </td>
                   <td>
                     <p-button
-                      icon="pi pi-search"
+                      icon="pi pi-eye"
                       severity="secondary"
                       [text]="true"
                       [rounded]="true"
                       ariaLabel="Ver movimiento"
+                      title="Ver movimiento"
                       (onClick)="openMovementDetail(movement)"
                     ></p-button>
                   </td>
@@ -515,15 +516,14 @@
               </ng-template>
 
               <ng-template pTemplate="emptymessage">
-                <tr>
+                @if (!movementsLoading() && !movementsError()) { <tr>
                   <td colspan="11">
                     <div class="empty-state">
                       <i class="pi pi-list"></i>
                       <strong>No hay movimientos registrados para este criterio.</strong>
-                      <span>Prueba con otro producto, rango de fechas u origen.</span>
                     </div>
                   </td>
-                </tr>
+                </tr> }
               </ng-template>
             </p-table>
           </section>
@@ -533,6 +533,7 @@
           <app-inventory-transfer-panel
             [canWrite]="canWriteInventory()"
             [stockRevision]="stockRevision()"
+            [originLabel]="originLabel()"
             (transferred)="onTransferComplete()"
           ></app-inventory-transfer-panel>
         </p-tabpanel>
@@ -541,17 +542,7 @@
           <section class="inventory-section operations-section">
             <div class="operations-header">
               <div>
-                <span class="eyebrow">Operaciones de inventario</span>
                 <h3>Transacciones manuales</h3>
-                <p>Registra entradas, salidas y ajustes usando el contexto operativo actual.</p>
-              </div>
-              <div class="operation-context">
-                @for (item of contextItems(); track item.label) {
-                  <span class="context-chip">
-                    <small>{{ item.label }}</small>
-                    <strong>{{ item.value ?? 'N/D' }}</strong>
-                  </span>
-                }
               </div>
             </div>
 
@@ -559,7 +550,7 @@
               <div class="permission-state">
                 <i class="pi pi-lock"></i>
                 <strong>No tienes permiso para operar inventario.</strong>
-                <span>Puedes consultar stock y kardex, pero las transacciones manuales requieren INVENTORY_WRITE.</span>
+                <span>Puedes consultar stock, kardex e historial de transferencias.</span>
               </div>
             } @else {
               <div class="operation-workspace">
@@ -570,6 +561,7 @@
                       class="operation-option"
                       [disabled]="operationLoading() || operationLocked()"
                       [class.operation-option--active]="activeOperation === option.value"
+                      [attr.aria-pressed]="activeOperation === option.value"
                       (click)="activeOperation = option.value; operationError.set(''); operationResult.set(null)"
                     >
                       <i [class]="operationIcon(option.value)"></i>
@@ -589,7 +581,7 @@
                       <p-button icon="pi pi-refresh" label="Actualizar saldo del conteo" [loading]="countLoading()"
                         [disabled]="operationLoading() || operationLocked() || adjustForm.productId === null" (onClick)="loadCountSnapshot()"></p-button>
                       @if (countSnapshot(); as snapshot) {
-                        <span>Saldo del conteo: {{ snapshot.quantity }} | Movimiento: {{ snapshot.movementWatermark }}</span>
+                        <span class="count-balance">Saldo del conteo: {{ snapshot.quantity }} · Movimiento n.º {{ snapshot.movementWatermark }}</span>
                       }
                       <p-message
                         severity="warn"
@@ -599,14 +591,16 @@
                   </div>
 
                   <div class="operation-grid">
-                    <label class="filter-field operation-product">
-                      <span>Producto</span>
-                      <input pInputText #operationProductSearch type="search" placeholder="Buscar producto"
+                    <div class="filter-field operation-product">
+                      <label for="operation-product-search">Buscar producto</label>
+                      <input pInputText #operationProductSearch id="operation-product-search" type="search" placeholder="Nombre, código o barras"
+                        [disabled]="operationLoading() || operationLocked()"
                         (input)="searchProductOptions(operationProductSearch.value)" />
                       @if (lookupError()) {
                         <p-message severity="error" [text]="lookupError()"></p-message>
                       }
                       <p-select
+                        ariaLabel="Seleccionar producto para la operación" emptyMessage="No hay productos para esta búsqueda."
                         [options]="productOptions()"
                         [loading]="lookupLoading()"
                         [ngModel]="currentOperationForm().productId"
@@ -617,11 +611,12 @@
                         placeholder="Selecciona producto"
                         [showClear]="true"
                       ></p-select>
-                    </label>
+                    </div>
 
                     <label class="filter-field">
                       <span>{{ activeOperation === 'adjust' ? 'Stock final' : 'Cantidad' }}</span>
                       <p-inputnumber
+                        inputId="operation-quantity" [ariaLabel]="activeOperation === 'adjust' ? 'Stock final' : 'Cantidad'"
                         [ngModel]="currentOperationForm().quantity"
                         [disabled]="operationLoading() || operationLocked()"
                         (ngModelChange)="setOperationQuantity($event)"
@@ -689,7 +684,7 @@
 
                   <footer class="operation-actions">
                     <p-button
-                      [label]="operationLocked() ? 'Recuperar operacion' : 'Registrar ' + operationLabel(activeOperation).toLowerCase()"
+                      [label]="operationLocked() ? 'Recuperar operación' : 'Registrar ' + operationLabel(activeOperation).toLowerCase()"
                       icon="pi pi-check"
                       [loading]="operationLoading()"
                       [disabled]="!canSubmitOperation()"
@@ -700,6 +695,7 @@
                       icon="pi pi-undo"
                       severity="secondary"
                       [outlined]="true"
+                      [disabled]="operationLoading() || operationLocked()"
                       (onClick)="resetCurrentOperationForm(); operationError.set(''); operationResult.set(null)"
                     ></p-button>
                   </footer>
@@ -717,21 +713,23 @@
 
 <p-dialog
   header="Detalle del movimiento"
+  styleClass="inventory-dialog"
+  [closeAriaLabel]="'Cerrar detalle del movimiento'"
   [modal]="true"
   [visible]="movementDetailVisible"
-  [style]="{ width: '54rem' }"
+  [style]="{ width: 'min(54rem, 94vw)' }"
   (visibleChange)="onMovementDetailVisibleChange($event)"
 >
   @if (movementDetailLoading()) {
-    <div class="empty-state">Cargando movimiento...</div>
+    <div class="empty-state" role="status">Cargando movimiento…</div>
   } @else if (movementDetailError()) {
-    <p-message severity="error" text="No se pudo cargar el movimiento"></p-message>
+    <p-message severity="error" [text]="movementDetailError()"></p-message>
   } @else if (selectedMovement(); as detail) {
     <div class="movement-summary">
       <div>
         <small>Producto</small>
         <strong>{{ detail.productName }}</strong>
-        <span>productId {{ detail.productId }}</span>
+        <span>Producto n.º {{ detail.productId }}</span>
       </div>
       <div class="movement-summary__badges">
         <p-tag [severity]="movementSeverity(detail.type)" [value]="movementTypeName(detail.type)"></p-tag>
@@ -757,15 +755,15 @@
         <dd>{{ detail.quantity }}</dd>
       </div>
       <div>
-        <dt>Usuario</dt>
-        <dd>userId {{ detail.userId }}</dd>
+        <dt>N.º de usuario</dt>
+        <dd>{{ detail.userId }}</dd>
       </div>
       <div>
-        <dt>Source ID</dt>
+        <dt>N.º de origen</dt>
         <dd>{{ detail.sourceId ?? '-' }}</dd>
       </div>
       <div>
-        <dt>Source Line ID</dt>
+        <dt>N.º de línea</dt>
         <dd>{{ detail.sourceLineId ?? '-' }}</dd>
       </div>
       <div>

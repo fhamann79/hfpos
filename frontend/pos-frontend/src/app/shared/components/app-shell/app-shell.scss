@@ -146,4 +146,8 @@
     top: 0;
     z-index: 20;
   }
+
+  .app-shell:has(app-inventory-page) > .sidebar {
+    position: static;
+  }
 }

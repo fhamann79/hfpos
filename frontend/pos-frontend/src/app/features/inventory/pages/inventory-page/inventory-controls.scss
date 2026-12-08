@@ -1,0 +1,233 @@
+// Scoped fallbacks for PrimeNG where the shell does not supply component tokens.
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  container-type: inline-size;
+}
+
+:host ::ng-deep {
+  :is(.inventory-page, .inventory-dialog) {
+    :is(h2, h3, h4, .eyebrow) { letter-spacing: 0; }
+
+    .p-inputtext, .p-textarea {
+      width: 100%;
+      min-width: 0;
+      min-height: 2.5rem;
+      padding: .5rem .65rem;
+      border: 1px solid #8291a5;
+      border-radius: 6px;
+      background: var(--app-surface);
+      color: var(--app-text);
+      font: inherit;
+      &::placeholder { color: #475569; }
+      &:disabled { background: #f1f5f9; opacity: 1; }
+    }
+
+    .input-shell .p-inputtext { padding-inline-start: 2.15rem; }
+    .p-textarea { resize: vertical; }
+    .p-inputnumber { display: flex; width: 100%; min-width: 0; }
+    .p-select { border-color: #8291a5 !important; border-radius: 6px; }
+    .p-select.p-disabled { background: #f1f5f9 !important; }
+    .p-select-option { overflow-wrap: anywhere; }
+
+    .p-button,
+    .p-paginator button,
+    .p-autocomplete-dropdown,
+    .p-toast-close-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem;
+      min-height: 2.5rem;
+      padding: .45rem .7rem;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: var(--app-accent);
+      color: #fff;
+      font: inherit;
+      font-size: .875rem;
+      font-weight: 600;
+      line-height: 1.25;
+      cursor: pointer;
+
+      &:hover:not(:disabled) { background: #3730a3; }
+      &:disabled { opacity: .55; cursor: default; }
+    }
+
+    .p-button-outlined, .p-button-text, .p-paginator button,
+    .p-autocomplete-dropdown, .p-toast-close-button {
+      background: transparent;
+      color: #334155;
+      &:hover:not(:disabled) { background: #eef2ff; color: #312e81; }
+    }
+
+    .p-button-outlined { border-color: #8291a5; }
+    .p-button-danger.p-button-text { color: #b91c1c; }
+    .p-button-icon-only, .p-paginator button, .p-toast-close-button { min-width: 2.5rem; padding-inline: .4rem; }
+
+    :is(button, input, textarea, [tabindex]):focus-visible,
+    .p-toggleswitch:has(input:focus-visible) {
+      outline: 2px solid #3730a3;
+      outline-offset: 2px;
+    }
+    .p-datatable-table-container:focus-visible,
+    .p-select [role='combobox']:focus-visible { outline-offset: -2px; }
+
+    .inventory-stock-toggle {
+      align-self: center;
+      width: 1.25rem;
+      height: 1.25rem;
+      margin: 0;
+      accent-color: var(--app-accent);
+      cursor: pointer;
+    }
+
+    .p-autocomplete { display: flex; min-width: 0; }
+    .p-autocomplete:has(.p-autocomplete-dropdown) input { border-radius: 6px 0 0 6px; }
+    .p-autocomplete-dropdown {
+      flex: 0 0 2.5rem;
+      border-color: #8291a5;
+      border-inline-start: 0;
+      border-radius: 0 6px 6px 0;
+    }
+    .p-autocomplete-loader { position: absolute; inset-inline-end: 3rem; top: .75rem; }
+
+    .p-toolbar, .p-toolbar-start, .p-toolbar-end {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .p-toolbar { justify-content: space-between; }
+
+    .p-tag {
+      display: inline-block;
+      padding: .25rem .45rem;
+      border-radius: 4px;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: .8rem;
+      font-weight: 650;
+    }
+    .p-tag-success { background: #dcfce7; color: #166534; }
+    .p-tag-danger { background: #fee2e2; color: #991b1b; }
+    .p-tag-warn { background: #fef3c7; color: #854d0e; }
+    .p-tag-info { background: #e0f2fe; color: #075985; }
+
+    .p-message {
+      display: block;
+      border-inline-start: 3px solid #2563eb !important;
+      overflow-wrap: anywhere;
+    }
+    .p-message-content { display: flex; align-items: flex-start; gap: .5rem; padding: .6rem .75rem; }
+    .p-message-error { border-inline-start-color: #b91c1c !important; background: #fef2f2 !important; }
+    .p-message-warn { border-inline-start-color: #a16207 !important; background: #fefce8 !important; }
+    .p-message-success { border-inline-start-color: #15803d !important; background: #f0fdf4 !important; }
+  }
+
+  .inventory-workspace {
+    display: block;
+    min-width: 0;
+    .p-tablist, .p-tablist-content, .p-tablist-tab-list { display: block; min-width: 0; }
+    .p-tablist .p-tablist-tab-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .25rem;
+      border: 0;
+      background: transparent;
+      border-bottom: 1px solid var(--app-border);
+    }
+    .p-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      min-height: 2.75rem;
+      padding: .5rem .7rem;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 6px 6px 0 0;
+      background: transparent;
+      font: inherit;
+      font-size: .875rem;
+      font-weight: 650;
+      cursor: pointer;
+      &:hover { background: #f1f5f9; }
+    }
+    .p-tab.p-tab-active { border-bottom-color: var(--app-accent); background: #eef2ff; color: #3730a3; }
+    .p-tablist-active-bar { display: none; }
+    .p-tabpanels { min-width: 0; padding: 1rem 0 0; background: transparent; }
+  }
+
+  .inventory-dialog {
+    max-width: 94vw;
+    max-height: 90dvh;
+    .p-dialog-header, .p-dialog-header-actions { display: flex; align-items: center; gap: .5rem; }
+    .p-dialog-header { justify-content: space-between; }
+    .p-dialog-content { overflow: auto; min-width: 0; }
+    .p-dialog-title { font-weight: 700; }
+  }
+}
+
+.inventory-page {
+  gap: 1rem;
+  .inventory-hero, .inventory-section { min-width: 0; border-radius: 8px; box-shadow: none; }
+  .inventory-hero { flex-wrap: wrap; align-items: center; padding: 1rem; }
+  .hero-actions { min-width: 0; align-items: center; }
+  .context-chips { min-width: 0; }
+  .context-chip { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .health-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 1rem;
+  }
+  .health-card__content { min-width: 0; min-height: 5.25rem; padding: .75rem; overflow-wrap: anywhere; }
+  .health-card__content strong { font-size: 1.15rem; }
+  .health-card--value strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .health-card__content .health-icon { display: inline-flex; }
+  .health-card__content small { font-size: .8rem; }
+  .inventory-section + .inventory-section { margin-top: 1rem; }
+  .filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .filter-field, .toggle-field { display: flex; min-width: 0; }
+  .filter-field label, .filter-field > span, .toggle-field > span { color: #334155; font-weight: 600; }
+  .toggle-field { flex-direction: row; align-items: center; justify-content: flex-start; cursor: pointer; }
+  .filter-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .filter-field--search { grid-column: span 2; }
+  .loading-status { color: #475569; font-size: .875rem; }
+  .drilldown-banner, .movement-summary, .stock-flow { flex-wrap: wrap; }
+  .operation-form-header { flex-wrap: wrap; }
+  .operation-form-header p-message { width: 100%; }
+  .operation-form-panel { border-radius: 8px; box-shadow: none; }
+  .operation-preview__product strong { white-space: normal; overflow-wrap: anywhere; }
+  .count-balance { font-size: .875rem; align-self: center; }
+}
+
+.stock-delta div { min-width: 0; }
+.movement-summary { overflow-wrap: anywhere; }
+
+@container (max-width: 48rem) {
+  .inventory-page .operation-workspace { grid-template-columns: minmax(0, 1fr); }
+  .inventory-page .operation-form-header { flex-direction: column; align-items: flex-start; }
+}
+
+@container (max-width: 32rem) {
+  .inventory-page {
+    .inventory-hero, .inventory-section { padding: .75rem; }
+    .hero-actions { align-items: flex-start; }
+    .filter-field--search { grid-column: auto; }
+    .health-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .health-card__content { flex-direction: column; gap: .35rem; }
+    .operation-selector, .operation-grid { grid-template-columns: minmax(0, 1fr); }
+    .operation-option { padding: .6rem; }
+  }
+  :host ::ng-deep .inventory-page .p-paginator-current { flex-basis: 100%; text-align: center; }
+}
+
+@container (min-width: 72rem) {
+  .inventory-page .health-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .inventory-page .health-card__content { gap: .55rem; }
+}
+
+@container (max-width: 19rem) {
+  .inventory-page .health-strip { grid-template-columns: minmax(0, 1fr); }
+}

@@ -443,7 +443,7 @@ describe('529 Transfer intent', () => {
     TestBed.configureTestingModule({ providers: [{ provide: InventoryService, useValue: api }] });
     const panel = TestBed.runInInjectionContext(() => new InventoryTransferPanel()); panel.canWrite = true;
     panel.destinationId = 4; panel.destinations.set([{ id: 4, name: 'Synthetic' }]);
-    panel.products.set([{ productId: 7, productName: 'Synthetic', quantity: 10,
+    panel.selectedProducts.set([{ productId: 7, productName: 'Synthetic', quantity: 10,
       isActive: true, barcode: null, internalCode: null }]);
     panel.lines = [{ id: 1, productId: 7, quantity: 2 }];
     panel.submit(); panel.submit(); expect(api.createTransfer).toHaveBeenCalledTimes(1);

@@ -16,6 +16,10 @@ export class EstablishmentService {
     return this.http.get<Establishment[]>(this.baseUrl);
   }
 
+  getById(id: number) {
+    return this.http.get<Establishment>(`${this.baseUrl}/${id}`);
+  }
+
   create(payload: CreateEstablishmentRequest) {
     const { name, code, address } = payload;
     return this.http.post<Establishment>(this.baseUrl, { name, code, address });
