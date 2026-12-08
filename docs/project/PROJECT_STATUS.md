@@ -1,6 +1,14 @@
-# Estado verificable: 7 de diciembre de 2026
+# Estado verificable: 8 de diciembre de 2026
 
 ## Código y publicación
+
+**Lote UX de DEV-532:** [#194](https://github.com/fhamann79/hfpos/pull/194)
+integrado en `7936135` y [#196](https://github.com/fhamann79/hfpos/pull/196)
+en [`3223b14`](https://github.com/fhamann79/hfpos/commit/3223b1408bf8a1888d12085434e33bb0c939d08b).
+La [aceptación visual sintética del 08 dic](https://github.com/fhamann79/hfpos/pull/196#issuecomment-7519045342)
+cubre recuperación fiscal, etiquetas de contexto y la corrección visual de
+Administración. [#151](https://github.com/fhamann79/hfpos/issues/151) cerrado;
+DEV-532 sigue abierto. No desplegado ni publicado en RC14.
 
 **Integración de #190:** [PR #192](https://github.com/fhamann79/hfpos/pull/192)
 integrado en [`be1f7f5`](https://github.com/fhamann79/hfpos/commit/be1f7f5108903f3e4dfcee5daa713dfaa76909c6).
