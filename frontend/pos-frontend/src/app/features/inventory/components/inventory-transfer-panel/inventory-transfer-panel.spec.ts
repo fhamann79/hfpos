@@ -151,47 +151,53 @@ describe('InventoryTransferPanel', () => {
   });
 
   it('renders one named combobox per line and preserves the codes of a homonym selected by keyboard', async () => {
+    vi.useFakeTimers();
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
     const { inventory } = configure();
     const homonym = { ...mouse, productId: 12, internalCode: 'SKU-012', barcode: '000012', quantity: 7 };
     inventory.getTransferProducts.mockReturnValue(of([mouse, homonym]));
     const fixture = TestBed.createComponent(InventoryTransferPanel);
-    fixture.componentRef.setInput('canWrite', true);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const panel = fixture.componentInstance;
-    const root: HTMLElement = fixture.nativeElement;
-    const input = root.querySelector<HTMLInputElement>('#transfer-product-1')!;
-    expect(input.getAttribute('role')).toBe('combobox');
-    expect(root.querySelector('#' + input.getAttribute('aria-labelledby'))?.textContent).toBe('Producto 1');
-    expect(root.querySelectorAll('.transfer-product input')).toHaveLength(1);
-    input.focus();
-    input.value = 'Mouse';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    await vi.waitFor(() => {
+    try {
+      fixture.componentRef.setInput('canWrite', true);
+      fixture.detectChanges();
+      const panel = fixture.componentInstance;
+      const root: HTMLElement = fixture.nativeElement;
+      const input = root.querySelector<HTMLInputElement>('#transfer-product-1')!;
+      expect(input.getAttribute('role')).toBe('combobox');
+      expect(root.querySelector('#' + input.getAttribute('aria-labelledby'))?.textContent).toBe('Producto 1');
+      expect(root.querySelectorAll('.transfer-product input')).toHaveLength(1);
+      input.focus();
+      input.value = 'Mouse';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await vi.runAllTimersAsync();
       fixture.detectChanges();
       const option = root.querySelector('.p-autocomplete-option');
       expect(option?.textContent).toContain('000019');
       expect(option?.getAttribute('aria-labelledby')).toBe('transfer-option-1-9');
-    });
-    expect(inventory.getTransferProducts).toHaveBeenCalledExactlyOnceWith('Mouse', 30);
-    for (const code of ['ArrowDown', 'ArrowDown', 'Enter']) {
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: code, code, bubbles: true }));
+      expect(inventory.getTransferProducts).toHaveBeenCalledExactlyOnceWith('Mouse', 30);
+      for (const code of ['ArrowDown', 'ArrowDown', 'Enter']) {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: code, code, bubbles: true }));
+      }
+      fixture.detectChanges();
+      expect(panel.lines[0].productId).toBe(12);
+      expect(input.value).toBe('Mouse (Inactivo)');
+      const selectedCode = root.querySelector('#' + input.getAttribute('aria-describedby'))?.textContent;
+      expect(selectedCode).toContain('SKU-012');
+      expect(selectedCode).toContain('000012');
+      expect(selectedCode).not.toContain('SKU-009');
+      root.querySelector<HTMLButtonElement>('.transfer-lines-heading button')!.click();
+      fixture.detectChanges();
+      expect(root.querySelectorAll('.transfer-product input')).toHaveLength(2);
+      expect(panel.stockFor(12)).toBe(7);
+      expect(inventory.createTransfer).not.toHaveBeenCalled();
+    } finally {
+      try {
+        // PrimeNG defers overlay alignment outside Angular's stability tracking.
+        await vi.runAllTimersAsync();
+      } finally {
+        fixture.destroy();
+      }
     }
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(panel.lines[0].productId).toBe(12);
-    expect(input.value).toBe('Mouse (Inactivo)');
-    const selectedCode = root.querySelector('#' + input.getAttribute('aria-describedby'))?.textContent;
-    expect(selectedCode).toContain('SKU-012');
-    expect(selectedCode).toContain('000012');
-    expect(selectedCode).not.toContain('SKU-009');
-    root.querySelector<HTMLButtonElement>('.transfer-lines-heading button')!.click();
-    await fixture.whenStable();
-    expect(root.querySelectorAll('.transfer-product input')).toHaveLength(2);
-    expect(panel.stockFor(12)).toBe(7);
-    expect(inventory.createTransfer).not.toHaveBeenCalled();
-    fixture.destroy();
   });
 
   it('ignores an older refresh and does not overwrite a fresher selection of the same ID', () => {
