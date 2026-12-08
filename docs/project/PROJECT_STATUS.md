@@ -2,6 +2,12 @@
 
 ## Código y publicación
 
+**Inventario:** [PR #198](https://github.com/fhamann79/hfpos/pull/198)
+integrado, con [aceptación humana pre-merge](https://github.com/fhamann79/hfpos/pull/198#issuecomment-7529566230)
+sobre `4974108f`. Visibilidad, Operaciones y Transferencias mejoran presentación
+y búsqueda sin cambiar escrituras ni reglas de stock. El
+[alcance técnico de RC14](RC14_PREPARATION.md) queda documentado, sin publicar.
+
 **Lote UX de DEV-532:** [#194](https://github.com/fhamann79/hfpos/pull/194)
 integrado en `7936135` y [#196](https://github.com/fhamann79/hfpos/pull/196)
 en [`3223b14`](https://github.com/fhamann79/hfpos/commit/3223b1408bf8a1888d12085434e33bb0c939d08b).
