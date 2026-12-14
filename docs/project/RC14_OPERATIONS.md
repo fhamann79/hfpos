@@ -9,9 +9,12 @@ Este registro no autoriza un nuevo corte. DEV-532 sigue abierto; #193 no se acti
 ## Identidad y pruebas
 
 El tag `v0.1.0-rc.14` resuelve a `c30f41497d1372dedd260e5029eca48936a7cedd`.
-Publicación verificada para linux/amd64. El contraste productivo se hizo por
+Publicación verificada para linux/amd64 el 9 de diciembre. El contraste productivo se hizo por
 digest: backend y web quedaron activos; el migrador terminó con salida 0
 y no quedó activo. PostgreSQL conservó su imagen y su contenedor.
+El acta pública y la publicación acreditan los tres digests RC14. El digest
+de PostgreSQL y la huella EF se transcriben de la lectura de reconciliación
+supervisada conservada en custodia operativa, no del workflow de publicación.
 
 | Componente | Referencia inmutable |
 | --- | --- |
@@ -46,7 +49,8 @@ La reapertura terminó con SSH exit 0. No hubo emisión ni correo de prueba.
 La autenticación SCRAM no limitaba por sí sola las bases accesibles al
 lector. Se revocaron exactamente 12 concesiones existentes, una sola vez
 y con autorización específica, conservando permisos nominativos y de
-propietarios:
+propietarios. El siguiente inventario procede del ajuste exacto bajo
+custodia del operador, no de una nueva consulta productiva:
 
 - `CONNECT` a `PUBLIC` en `postgres` y `template1`. Se mantuvo `TEMP` en
   `postgres`; no se cambió HBA.
@@ -59,16 +63,16 @@ propietarios:
   `pg_logical_emit_message(boolean,text,bytea)`. Las funciones nativas de
   lectura y cursor no quedaron sujetas a una revocación general.
 
-**Reversión pendiente solo bajo nueva autorización R4.** Con el flock
-adquirido y sin lector privado ni dependencias activas, cotejar el estado con
-el diario ACL original y el inventario posterior. Si coincide exactamente
-con el estado posterior al ajuste, usar la rama inversa del SQL acreditado
-(`rc14_acl_apply=off`), en una transacción con tiempos acotados, previa
-verificación de propietario, versión, base y firmas. Verificar las 12 concesiones
-efectivas restituidas, grants nominativos, salud y temporizadores. No se
-fuerza la representación histórica de ACL nulas. Ante divergencia, STOP
-sin restauración automática. No aplicar de nuevo las revocaciones ni
-confundir un `CONNECT` nominativo temporal del lector con un grant público.
+**No hay reversión pendiente.** Si se aprueba una nueva R4 para revertir,
+usar exclusivamente el procedimiento inverso y el diario ACL en custodia
+operativa. Sus gates son: flock adquirido, lector retirado, sin dependencias
+activas, comparación exacta con el inventario posterior y verificación de
+propietario, versión, base y firmas. La evidencia final debe acreditar
+las 12 concesiones efectivas restituidas, grants nominativos, salud y
+temporizadores. No se fuerza la representación histórica de ACL nulas.
+Ante divergencia, STOP sin restauración automática. No aplicar de nuevo
+las revocaciones ni confundir un `CONNECT` nominativo temporal del lector
+con un grant público.
 
 ## Componentes conservados y límites
 
@@ -78,7 +82,8 @@ reutilizados, no un plan RC14 ejecutable por sustitución de variables. El
 archivo Git local **sin remoto** del operador conserva únicamente fuentes e
 inputs revisados del transporte, las cargas acotadas, ACL, sonda y
 reconciliación, sin credenciales, snapshots ni diarios productivos. GitHub
-conserva las huellas y el contrato operativo, no el paquete ligado al host:
+conserva las huellas calculadas sobre las copias locales y el contrato
+operativo, no el paquete ligado al host:
 
 | Componente histórico | SHA-256 |
 | --- | --- |

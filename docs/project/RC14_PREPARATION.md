@@ -1,7 +1,7 @@
 # RC14: requisitos de preparación
 
-Estado histórico: preparación previa al corte. RC14 fue publicada,
-desplegada y verificada el 14 de diciembre de 2026.
+Estado histórico: preparación previa al corte. RC14 fue publicada el
+9 de diciembre, y desplegada y verificada el 14 de diciembre de 2026.
 Ver el [acta y runbook de cierre](RC14_OPERATIONS.md); este plan no autoriza
 publicar, migrar ni desplegar otra vez.
 
