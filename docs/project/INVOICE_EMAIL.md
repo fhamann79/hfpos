@@ -8,7 +8,8 @@ fiscal, ventas, stock, caja, permisos ni el ciclo de notas de crédito.
 integrado en `be1f7f5108903f3e4dfcee5daa713dfaa76909c6`. El
 [acta de cierre](https://github.com/fhamann79/hfpos/issues/190#issuecomment-7486213533)
 registra aceptación humana R3, ambas líneas PASS, 1/1 correcto, 0 errores y
-0 omitidos. No se publicó RC14 ni se desplegó el cambio en producción.
+0 omitidos. Desde el 14 dic el cambio está [desplegado en RC14](RC14_OPERATIONS.md),
+sin habilitar el envío automático en producción.
 
 - **Activación:** Configuración fiscal > Correo SMTP > Enviar automáticamente nuevas
   facturas autorizadas. Empieza apagada, aun con SMTP habilitado. Solo la primera

@@ -1,5 +1,10 @@
 # BE-FE-520: despliegue de referencia
 
+Para el piloto ya desplegado, consultar el
+[acta y runbook de cierre RC14](project/RC14_OPERATIONS.md). Ese registro
+conserva el procedimiento acreditado y sus límites; no sustituye la
+autorización ni la preparación específica de una nueva operación.
+
 Artefactos y ensayos sinteticos: R3. Desplegar, migrar o restaurar un entorno real:
 R4, exclusivamente un operador humano autorizado. Este runbook no autoriza ejecucion.
 Continuacion DEV-531 NO-R4: [RC/piloto cohost](pilot-hosting-runbook.md), base main d993.

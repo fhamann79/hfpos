@@ -1,12 +1,15 @@
-# Estado verificable: 8 de diciembre de 2026
+# Estado verificable: 14 de diciembre de 2026
 
 ## Código y publicación
+
+**RC14 publicada y desplegada.** Tag `v0.1.0-rc.14` en
+`c30f41497d1372dedd260e5029eca48936a7cedd`; [acta y digests](RC14_OPERATIONS.md).
 
 **Inventario:** [PR #198](https://github.com/fhamann79/hfpos/pull/198)
 integrado, con [aceptación humana pre-merge](https://github.com/fhamann79/hfpos/pull/198#issuecomment-7529566230)
 sobre `4974108f`. Visibilidad, Operaciones y Transferencias mejoran presentación
 y búsqueda sin cambiar escrituras ni reglas de stock. El
-[alcance técnico de RC14](RC14_PREPARATION.md) queda documentado, sin publicar.
+[alcance técnico de RC14](RC14_PREPARATION.md) describe su liberación.
 
 **Lote UX de DEV-532:** [#194](https://github.com/fhamann79/hfpos/pull/194)
 integrado en `7936135` y [#196](https://github.com/fhamann79/hfpos/pull/196)
@@ -14,7 +17,7 @@ en [`3223b14`](https://github.com/fhamann79/hfpos/commit/3223b1408bf8a1888d12085
 La [aceptación visual sintética del 08 dic](https://github.com/fhamann79/hfpos/pull/196#issuecomment-7519045342)
 cubre recuperación fiscal, etiquetas de contexto y la corrección visual de
 Administración. [#151](https://github.com/fhamann79/hfpos/issues/151) cerrado;
-DEV-532 sigue abierto. No desplegado ni publicado en RC14.
+DEV-532 sigue abierto. El lote quedó desplegado en RC14.
 
 **Integración de #190:** [PR #192](https://github.com/fhamann79/hfpos/pull/192)
 integrado en [`be1f7f5`](https://github.com/fhamann79/hfpos/commit/be1f7f5108903f3e4dfcee5daa713dfaa76909c6).
@@ -22,7 +25,7 @@ integrado en [`be1f7f5`](https://github.com/fhamann79/hfpos/commit/be1f7f5108903
 aceptación humana R3, 1/1 correcto, [CI](https://github.com/fhamann79/hfpos/actions/runs/47847001151)
 y [Containers](https://github.com/fhamann79/hfpos/actions/runs/47847001099) exitosos.
 [Correo automático](INVOICE_EMAIL.md) apagado por defecto, sin retroactividad.
-No se publicó RC14 y no hubo cambios en producción por #190.
+Incluido en RC14, sin habilitar el correo automático.
 
 **Integración fiscal de #185:** [PR #188](https://github.com/fhamann79/hfpos/pull/188)
 integrado en [`0592510`](https://github.com/fhamann79/hfpos/commit/0592510b7fa996e7f96d9054d412096e3171cb7e).
@@ -48,7 +51,11 @@ exitosa, con [digests por componente y verificación OCI/SBOM/provenance](https:
 
 ## Producción y aceptación reportadas
 
-**Producción verificada: backend RC13 y web RC12.** El
+**Producción verificada: backend y web RC14.** El
+[acta del 14 dic](RC14_OPERATIONS.md) acredita EF 66, respaldo externo, salud,
+login y reapertura dual. Correo automático apagado.
+
+**Antecedente: backend RC13 y web RC12.** El
 [acta del 4 dic](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7415185457)
 registra respaldo coherente cifrado verificado fuera del VPS, EF 65 sin
 migraciones, preservación de PostgreSQL, keyring, TLS y configuración fiscal,
