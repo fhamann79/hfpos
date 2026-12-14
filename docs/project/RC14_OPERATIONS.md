@@ -106,7 +106,9 @@ operativo, no el paquete ligado al host:
   no volver a adquirirlo. Probar salida y reconciliación antes del corte.
 - **Política:** excepción de Fernando al mecanismo de ejecución de [#201](https://github.com/fhamann79/hfpos/issues/201)
   solo para RC14. El archivo es evidencia para revisión, no un launcher
-  universal ni permiso para reutilizarlo en otra release.
+  universal ni permiso para reutilizarlo en otra release. Por instrucción
+  expresa de Fernando, este cierre aplaza la incorporación permanente
+  de #201 a la política del repositorio.
 
 ## Errores y lecciones
 
