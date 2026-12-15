@@ -1,6 +1,9 @@
 # RC14: requisitos de preparación
 
-Estado: preparación documental; no autoriza publicar, migrar ni desplegar.
+Estado histórico: preparación previa al corte. RC14 fue publicada el
+9 de diciembre, y desplegada y verificada el 14 de diciembre de 2026.
+Ver el [acta y runbook de cierre](RC14_OPERATIONS.md); este plan no autoriza
+publicar, migrar ni desplegar otra vez.
 
 [#200](https://github.com/fhamann79/hfpos/pull/200) corrige únicamente el
 teardown de la prueba DOM de Transferencias que bloqueaba CI en main.
@@ -8,7 +11,7 @@ No altera lo aceptado visualmente ni el contenido de las imágenes.
 
 ## Delta integrado desde RC13
 
-La última combinación productiva acreditada es backend RC13 y web RC12.
+La combinación productiva antes del corte era backend RC13 y web RC12.
 RC14 requiere coordinar **backend y web**, no solo cambiar el backend:
 [#192](https://github.com/fhamann79/hfpos/pull/192) incorpora correo de
 facturas autorizadas y su control de envíos manuales; el frontend anterior
