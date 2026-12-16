@@ -10,6 +10,7 @@
    [#185](https://github.com/fhamann79/hfpos/issues/185)
    abierto. Los ciclos normales posteriores no cierran la incidencia. Ver
    [backlog](BACKLOG.md) para pendientes y bloqueos.
+4. Para pruebas en Windows, consultar la [recuperación local de Docker y WSL](LOCAL_DOCKER_WSL.md). [#206](https://github.com/fhamann79/hfpos/issues/206) mantiene el seguimiento de los reinicios del equipo y del respaldo externo.
 
 **Resiliencia fiscal integrada y aceptada en sintético:** [PR #188](https://github.com/fhamann79/hfpos/pull/188),
 [matriz y límites](FISCAL_RESILIENCE.md). En producción desde el
