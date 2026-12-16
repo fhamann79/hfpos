@@ -137,6 +137,36 @@ Rules:
 - When a real host, tool, policy or network limitation prevents delegated access, report the precise blocker and a narrowly scoped authorization/access step; do not claim production was changed or deploy via an unverified alternative. Passing synthetic CI does not prove a production preflight: independently verify the actual SSH path, both exposed IP families, and the pre-cutover backup before any real mutation.
 - This policy amendment itself cannot self-authorize a PR merge. Apply the policy integrated in `main` before starting an agent-executed R4.
 
+#### Release preparation and supervised execution (#201)
+
+- Start deployment and recovery preparation with each release, in parallel
+  with its changes. Identify the delta from the **effective production
+  combination**. PRs affecting migrations, workers, dependencies, images,
+  permissions, configuration or infrastructure must record the operational
+  impact. Before seeking publication or cutover approval, bind the candidate
+  to its exact source and document the runbook, STOP conditions, recovery,
+  and proportionate synthetic evidence for the full operational sequence.
+- Execute approved R4 operations through **direct, sequential, supervised
+  commands** in Fernando's trusted local environment. Do not reuse, adapt
+  or create a deployment launcher or unattended orchestrator. Prefer
+  proven standard mechanisms from the
+  [deployment runbook](docs/deployment-runbook.md#operacion-supervisada-201),
+  including a temporary SSH agent and an attached tmux session when suitable.
+  Authenticate locally, keep credential custody bounded, and close sessions
+  and temporary credentials deliberately.
+- Reuse evidence while its assumptions remain valid and adapt checks to the
+  actual delta. Avoid duplicate authentication, tests and manual work;
+  minimize window time and token use without weakening safety. A synthetic
+  rehearsal does not replace live read-only preflight. Treat relevant
+  missing evidence, changed assumptions or uncertain results as STOP;
+  reconcile before any retry or rollback.
+- Preserve applicable R4 gates: explicit scoped authorization, verified
+  offsite backup and shared maintenance lock, containment/quiescence,
+  pinned artifacts, one authorized migration attempt only when needed,
+  private validation, and separate explicit authorization to reopen.
+  Neither RC15's backend-only procedure nor prior authorization also
+  authorizes the next release, migration, restore or production change.
+
 ## 5. Non-negotiable HFPOS invariants
 
 Whenever relevant, reviewers and implementers must explicitly reason about these invariants:

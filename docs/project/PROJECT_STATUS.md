@@ -1,6 +1,11 @@
-# Estado verificable: 14 de diciembre de 2026
+# Estado verificable: 16 de diciembre de 2026
 
 ## Código y publicación
+
+**RC15 publicada y desplegada como corrección de seguridad.**
+[`v0.1.0-rc.15`](https://github.com/fhamann79/hfpos/tree/v0.1.0-rc.15) apunta a
+`d5821ee47328802fbdebddebc36b037f6879604a`. Ver
+[acta, digests y residual del SDK](RC15_OPERATIONS.md).
 
 **RC14 publicada y desplegada.** Tag `v0.1.0-rc.14` en
 `c30f41497d1372dedd260e5029eca48936a7cedd`; [acta y digests](RC14_OPERATIONS.md).
@@ -51,7 +56,12 @@ exitosa, con [digests por componente y verificación OCI/SBOM/provenance](https:
 
 ## Producción y aceptación reportadas
 
-**Producción verificada: backend y web RC14.** El
+**Producción verificada: backend RC15, web RC14, PostgreSQL 16.15.**
+El [acta del 16 dic](RC15_OPERATIONS.md) registra EF 66 sin cambios,
+respaldo externo vigente, validación privada y reapertura dual. El corte no
+modificó correo automático, configuración fiscal ni permisos.
+
+**Antecedente: backend y web RC14.** El
 [acta del 14 dic](RC14_OPERATIONS.md) acredita EF 66, respaldo externo, salud,
 login y reapertura dual. Correo automático apagado.
 
