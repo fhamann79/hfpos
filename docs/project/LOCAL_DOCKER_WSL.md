@@ -34,10 +34,13 @@ usuario. Se conservaron los valores existentes.
 | `kmsg` de Docker registró errores de E/S el 11 dic. Windows registró varios eventos Disk 51 en otros números de dispositivo y un reset `stornvme` 129 el 14 dic. El único disco conectado durante la inspección era el NVMe de C: y figuraba saludable. | Señal de E/S para seguimiento. El estado actual del disco y esos registros no demuestran ni descartan una falla del NVMe o del VHDX. |
 | Docker intentó actualizaciones en los días de la incidencia y seguía en 4.99.0. | Coincidencia temporal. La evidencia disponible no atribuye los fallos al instalador. |
 
-El HTTP 500, el bloqueo de WSL y los reinicios inesperados históricos no
-reaparecieron en la ventana de prueba. Los códigos de error por sí solos no
-identifican el controlador o hardware responsable. Se conservan los minidumps
-locales. Fuentes: [bugcheck 0x50](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x50--page-fault-in-nonpaged-area),
+El 16 dic sí aparecieron ocho respuestas 500 transitorias en
+`/_ping` y `/grpc` durante el arranque y la parada controlada
+(09:46–09:49, hora de Ecuador), y una salida de `vpnkit-bridge` al detener
+Docker. El motor se recuperó y completó el smoke. No se reprodujeron el
+bloqueo sostenido de WSL ni los reinicios inesperados. Los códigos de error
+por sí solos no identifican el controlador o hardware responsable. Se
+conservan los minidumps locales. Fuentes: [bugcheck 0x50](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x50--page-fault-in-nonpaged-area),
 [eventos de almacenamiento](https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors).
 
 ## Protección y decisión de versiones
