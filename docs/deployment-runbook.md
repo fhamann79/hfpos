@@ -1,12 +1,63 @@
 # BE-FE-520: despliegue de referencia
 
-Para el piloto ya desplegado, consultar el
-[acta y runbook de cierre RC14](project/RC14_OPERATIONS.md). Ese registro
-conserva el procedimiento acreditado y sus límites; no sustituye la
-autorización ni la preparación específica de una nueva operación.
+Para el piloto, partir de la [composición efectiva RC15](project/RC15_OPERATIONS.md).
+Los ejemplos BE-FE-520 y el [corte RC14](project/RC14_OPERATIONS.md) son
+referencias históricas, no instrucciones listas para producción.
+
+## Operacion supervisada #201
+
+La [política de AGENTS.md](../AGENTS.md) y la
+[decisión #201](https://github.com/fhamann79/hfpos/issues/201#issuecomment-7596297017)
+rigen el ciclo. [RC15](project/RC15_OPERATIONS.md) acredita el siguiente
+orden para un corte solo backend; usarlo como referencia, no como receta
+universal.
+
+1. **Preparar desde el inicio.** Acreditar el delta de imágenes, esquema,
+   writers, redes, config y permisos contra la combinación desplegada.
+   Fijar candidatos, retorno y alcance en un runbook específico. Ensayar la
+   continuidad y los STOP proporcionalmente con datos sintéticos; vincular
+   evidencia vigente por control, sin repetir suites aceptadas.
+2. **Un acceso supervisado.** Usar OpenSSH directo con clave del host
+   verificada y agente temporal de alcance local y vida corta cuando sea
+   apropiado. Fernando desbloquea su clave y sudo en su terminal; no pasar
+   secretos al chat ni reenviar el agente. Mantener el operador conectado a
+   tmux si se necesita una sesión reconectable. Usar sesiones SSH directas
+   para enviar comandos secuenciales y consultar marcadores delimitados.
+   Verificar cliente adjunto antes de mutaciones; una desconexión detiene
+   el avance hasta reconciliar el estado. No usar lanzadores.
+3. **Preflight real sin interrupción.** Validar versión, digests, IDs,
+   Compose efectivo, red/guard, salud, sesiones, colas, historial EF y
+   respaldo. Solo recopilar campos necesarios, no volcar entornos ni
+   respuestas con datos reales. Reusar el respaldo vigente únicamente si
+   coincide con los requisitos de coherencia, verificación externa y RPO
+   del delta. Acreditar margen hasta el próximo respaldo y el límite de
+   recuperación; mantener el mismo flock, sin reacquirirlo anidadamente.
+4. **Contener y aplicar el delta.** Cuando corresponda, acreditar apertura
+   previa, cierre y reapertura desde los mismos observadores IPv4/IPv6
+   independientes (Globalping en RC15), con SSH positivo. No sustituirlo
+   por un fallo IPv6 local. Drenar conexiones aceptadas y comprobar de
+   nuevo writers, colas, reintentos y vencimientos con reloj de la base.
+   Proteger la ventana privada hasta el gate y reservar margen de parada.
+   Actualizar solo servicios afectados por referencias inmutables. Sin
+   salto de esquema, no lanzar EF. En otros cortes, aplicar las barreras
+   y el intento único autorizado exigidos por el cambio.
+5. **Verificar y decidir.** Salud, identidad y lecturas autorizadas con
+   TLS de origen, sin emisiones ni correos reales de prueba. Confirmar
+   explícitamente si se autoriza reabrir; retirar solo el guard temporal
+   del intento y comprobar HTTPS/SSH duales. En error, STOP y conciliar
+   recibos, estado del lock, digest, EF y efectos antes de decidir retorno
+   o recontención. No restaurar ni reintentar automáticamente.
+6. **Cerrar custodia.** Registrar tiempo/evidencia por fase sin secretos,
+   verificar guard permanente y tareas de respaldo, liberar el flock y
+   cerrar shell privilegiado, tmux y SSH; retirar identidades/agente
+   temporales. Conservar en custodia privada rutas/configuración reales,
+   recibos completos y material de recuperación. No versionar trazas
+   crudas, secretos, certificados, tokens ni snapshots.
 
 Artefactos y ensayos sinteticos: R3. Desplegar, migrar o restaurar un entorno real:
-R4, exclusivamente un operador humano autorizado. Este runbook no autoriza ejecucion.
+R4, bajo control humano y con autorizacion especifica. Codex puede ejecutar
+como operador delegado y supervisado solo en los terminos de AGENTS.md; no
+puede actuar de forma autonoma. Este runbook no autoriza ninguna ejecucion.
 Continuacion DEV-531 NO-R4: [RC/piloto cohost](pilot-hosting-runbook.md), base main d993.
 Contabo US East/Compose cohost preferidos, dominio y contrato/coste final pendientes.
 Requiere aprobacion explicita, entorno confirmado, ventana de cambio, backups

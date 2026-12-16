@@ -52,6 +52,7 @@ Fechas de publicación, no necesariamente fechas de creación local del tag.
 | v0.1.0-rc.12 | `7e9163f` | [28 nov](https://github.com/fhamann79/hfpos/actions/runs/46153827086) | Recuperación de recepción incierta [#184](https://github.com/fhamann79/hfpos/pull/184); [despliegue y aceptación delimitada](PROJECT_STATUS.md#producción-y-aceptación-reportadas). |
 | v0.1.0-rc.13 | `529454e` | [04 dic](https://github.com/fhamann79/hfpos/actions/runs/47353483436) | Resiliencia y observabilidad fiscal [#188](https://github.com/fhamann79/hfpos/pull/188); [corte solo backend, sin migraciones, con web RC12](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7415185457). |
 | v0.1.0-rc.14 | `c30f414` | [09 dic](https://github.com/fhamann79/hfpos/actions/runs/48317913038) | Correo automático apagado, mejoras UX y de Inventario; [backend y web en producción desde el 14 dic, EF 66](RC14_OPERATIONS.md). |
+| v0.1.0-rc.15 | `d5821ee` | [15 dic](https://github.com/fhamann79/hfpos/actions/runs/49616762648) | Parche CVE-2026-128145; [backend en producción el 16 dic](RC15_OPERATIONS.md), web RC14 y EF 66 sin cambios. |
 
 **Landing, canal web-only separado (17 nov):** código [#174](https://github.com/fhamann79/hfpos/pull/174)
 y [#176](https://github.com/fhamann79/hfpos/pull/176), [OCI publicada](https://github.com/fhamann79/hfpos/issues/175#issuecomment-6955511269),
