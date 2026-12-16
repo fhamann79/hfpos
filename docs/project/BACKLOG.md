@@ -7,6 +7,7 @@ Los [maestros](ROADMAP.md) se mantienen fuera de esta cola de trabajo.
 
 | Tema | Estado y dependencia | Prioridad o decisión |
 | --- | --- | --- |
+| [#206](https://github.com/fhamann79/hfpos/issues/206) Docker Desktop y WSL locales | Recuperación operativa verificada. [Diagnóstico y procedimiento](LOCAL_DOCKER_WSL.md). | Bajo DEV-532. Mantener en observación los reinicios del host. Respaldo completo pendiente de destino externo antes de una intervención material. |
 | [#185](https://github.com/fhamann79/hfpos/issues/185) recepción fiscal ordinaria | [Resiliencia segura R3](FISCAL_RESILIENCE.md) completada e integrada por [#188](https://github.com/fhamann79/hfpos/pull/188), con aceptación sintética; backend en producción con RC13. | Abierto bajo #134 en observación: [HTTP 500 de RC12, origen no esclarecido](https://github.com/fhamann79/hfpos/issues/185#issuecomment-7319462256). Sin reenvío extraordinario automático ni nueva tarea funcional. |
 | [#190](https://github.com/fhamann79/hfpos/issues/190) envío automático de factura autorizada por correo | Cerrado, integrado por [#192](https://github.com/fhamann79/hfpos/pull/192) y [aceptado el 07 dic](https://github.com/fhamann79/hfpos/issues/190#issuecomment-7486213533). | [Contrato y smoke sintético](INVOICE_EMAIL.md). Opt-in por empresa y sin retroactividad. [RC15](RC15_OPERATIONS.md) conservó las activaciones preexistentes. |
 | [#186](https://github.com/fhamann79/hfpos/issues/186) continuidad | Cerrado, integrado por #187. | Mantenimiento documental separado de las decisiones y gates de #185. |
