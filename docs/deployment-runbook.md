@@ -55,7 +55,9 @@ universal.
    crudas, secretos, certificados, tokens ni snapshots.
 
 Artefactos y ensayos sinteticos: R3. Desplegar, migrar o restaurar un entorno real:
-R4, exclusivamente un operador humano autorizado. Este runbook no autoriza ejecucion.
+R4, bajo control humano y con autorizacion especifica. Codex puede ejecutar
+como operador delegado y supervisado solo en los terminos de AGENTS.md; no
+puede actuar de forma autonoma. Este runbook no autoriza ninguna ejecucion.
 Continuacion DEV-531 NO-R4: [RC/piloto cohost](pilot-hosting-runbook.md), base main d993.
 Contabo US East/Compose cohost preferidos, dominio y contrato/coste final pendientes.
 Requiere aprobacion explicita, entorno confirmado, ventana de cambio, backups

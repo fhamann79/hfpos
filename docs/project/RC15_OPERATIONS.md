@@ -66,7 +66,7 @@ Horas de Ecuador (UTC-05). Son marcas de evidencia, no telemetría continua.
 | --- | --- | --- |
 | Ventana documentada | 08:30:59 [registro de autorización R4](https://github.com/fhamann79/hfpos/issues/134#issuecomment-7772398735) a 08:48:47 acta final: 17 min 48 s | Incluye espera y registro; no es duración exacta de preparación o ejecución. |
 | Controles internos | 08:36:03 reloj PostgreSQL en preflight; 08:41:37 control de drenaje; 08:46:28 acta de validación privada | Marcas puntuales; no cronómetro por comando. |
-| Indisponibilidad efectiva | Sondas iniciadas con cierre a 08:39:12 (IPv4) / 08:39:32 (IPv6) y con reapertura a 08:47:37 / 08:47:43 | Separación entre sondas: 8 min 25 s / 8 min 11 s. No hay medición continua ni duración exacta de caída. Recibos en DEV-532. |
+| Intervalo entre sondas | Sondas iniciadas con cierre a 08:39:12 (IPv4) / 08:39:32 (IPv6) y con reapertura a 08:47:37 / 08:47:43 | 8 min 25 s / 8 min 11 s. No hay medición continua ni duración exacta de caída. Recibos en DEV-532. |
 | Intervención humana | Frase SSH, sudo, credenciales de aplicación y OK separado de reapertura | No se registraron minutos humanos ni conteo de tokens. |
 
 La ganancia verificable vino de reducir el delta (un servicio, sin EF),
