@@ -6,7 +6,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { finalize, Observable, switchMap } from 'rxjs';
-import { AppShell } from '../../shared/components/app-shell/app-shell';
 import {
   LegalDocument, NoticeSummary, NoticeVersion, PrivacyApi, PrivacyAudience, PrivacyDraft, PrivacyEvidence,
   PrivacyFields, PrivacyPreview, PrivacySelf, PublicPrivacyDocument,
@@ -32,7 +31,7 @@ const evidenceLabels: Record<string, string> = {
 };
 
 @Component({
-  standalone: true, imports: [AppShell, DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule],
+  standalone: true, imports: [DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule],
   styleUrl: './privacy.scss', templateUrl: './privacy-page.html',
 })
 export class PrivacyPage implements OnInit {

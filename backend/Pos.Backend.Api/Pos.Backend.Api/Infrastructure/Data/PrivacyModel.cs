@@ -32,6 +32,9 @@ internal static class PrivacyModel
             e.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.VerifiedByPlatformUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.RevokedByPlatformUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<PlatformUser>().WithMany().HasForeignKey(x => x.CustodyVerifiedByPlatformUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PrivacyRepresentation>().WithMany()
+                .HasForeignKey(x => new { x.CompanyId, x.UserId, x.ReissuedFromId })
+                .HasPrincipalKey(x => new { x.CompanyId, x.UserId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
         model.Entity<PrivacyLegalEvidence>(e =>
         {
@@ -41,7 +44,7 @@ internal static class PrivacyModel
                 .IsUnique().HasFilter("\"RepresentationId\" IS NOT NULL");
             e.Property(x => x.Kind).HasMaxLength(18);
             e.ToTable(t => t.HasCheckConstraint("CK_PrivacyLegalEvidence_Kind",
-                """("Kind" = 'PolicyReceived' AND "RepresentationId" IS NULL) OR ("Kind" IN ('TermsAccepted', 'DpaAccepted') AND "RepresentationId" IS NOT NULL)"""));
+                """("Kind" = 'PolicyReceived' AND "RepresentationId" IS NULL) OR ("Kind" IN ('TermsAccepted', 'DpaAccepted', 'EnrollmentReceipt') AND "RepresentationId" IS NOT NULL)"""));
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<PrivacyRepresentation>().WithMany()

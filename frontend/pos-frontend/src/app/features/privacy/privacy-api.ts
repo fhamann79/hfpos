@@ -91,6 +91,10 @@ export class PrivacyApi {
   custody(companyId: number, id: number, reference: string, verified: boolean) {
     return this.http.put<void>(`${this.tenantPrivacy(companyId)}/representation/${id}/custody`, { reference, verified });
   }
+  reissue(companyId: number, id: number, newProvisionalPassword: string, reference: string, verified: boolean) {
+    return this.http.post<void>(`${this.tenantPrivacy(companyId)}/representation/${id}/reissue`,
+      { newProvisionalPassword, reference, verified });
+  }
   publishLegal(input: LegalPublication) { return this.http.post<LegalDocument>(`${this.api}/platform/privacy/legal-releases`, input); }
   private tenantPrivacy(companyId: number) { return `${this.api}/platform/tenants/${companyId}/privacy`; }
 }

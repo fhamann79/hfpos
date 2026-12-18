@@ -70,6 +70,14 @@ public sealed class PlatformPrivacyController(PrivacyLegalService legal) : Contr
         return NoContent();
     }
 
+    [HttpPost("tenants/{companyId:int}/privacy/representation/{representationId:int}/reissue")]
+    [RequestSizeLimit(8192)]
+    public async Task<IActionResult> Reissue(int companyId, int representationId, PrivacyProvisionalReissue request)
+    {
+        await legal.ReissueProvisionalAsync(companyId, representationId, request);
+        return NoContent();
+    }
+
     [HttpPost("tenants/{companyId:int}/privacy/regularization")]
     public async Task<IActionResult> Communicate(int companyId)
     {

@@ -51,7 +51,7 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
             await Legal(separate, platform).ConfirmAsync(approval);
         }
         await Task.WhenAll(ConfirmAsync(), ConfirmAsync());
-        Assert.Equal(3, await db.PrivacyLegalEvidence.CountAsync());
+        Assert.Equal(4, await db.PrivacyLegalEvidence.CountAsync());
         await legal.PublishAsync(Release("v2"));
         Assert.Equal("PRIVACY_REVIEW_STALE", (await Assert.ThrowsAsync<PlatformException>(() => legal.ConfirmAsync(approval))).Message);
         Assert.Equal("PRIVACY_FIRST_ACTIVATION_REQUIREMENTS", (await Assert.ThrowsAsync<PlatformException>(() =>
@@ -74,9 +74,29 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         Assert.Equal("PRIVACY_FIRST_ACTIVATION_REQUIREMENTS", (await Assert.ThrowsAsync<PlatformException>(() =>
             tenant.SetActiveAsync(company, true, new("synthetic activation")))).Message);
         await legal.ConfirmAsync(approval with { RepresentationId = reps[1].Id, ReleaseId = current.Document.Id, ReceivedPolicy = false });
+        Assert.False((await legal.ReviewAsync(new(representative.Username, Private))).PolicyReceived);
+        Assert.Equal("PRIVACY_FIRST_ACTIVATION_REQUIREMENTS", (await Assert.ThrowsAsync<PlatformException>(() =>
+            tenant.SetActiveAsync(company, true, new("synthetic activation")))).Message);
+        await legal.ConfirmAsync(approval with { RepresentationId = reps[1].Id, ReleaseId = current.Document.Id, AcceptContract = false });
         Assert.True((await tenant.SetActiveAsync(company, true, new("synthetic activation"))).Company.IsActive);
-        Assert.Equal(4, await db.PrivacyLegalEvidence.CountAsync(x => x.RepresentationId == first.Id));
-        Assert.Equal(2, await db.PrivacyLegalEvidence.CountAsync(x => x.RepresentationId == reps[1].Id));
+        Assert.Equal(6, await db.PrivacyLegalEvidence.CountAsync(x => x.RepresentationId == first.Id));
+        Assert.Equal(3, await db.PrivacyLegalEvidence.CountAsync(x => x.RepresentationId == reps[1].Id));
+
+        // An operational credential rotation does not undo any contract already perfected for v2.
+        ++user.SessionVersion;
+        await db.SaveChangesAsync();
+        await legal.CommunicateRegularizationAsync(company);
+        var actor = new OperationalContext { UserId = user.Id, Username = user.Username, CompanyId = company,
+            EstablishmentId = user.EstablishmentId!.Value, EmissionPointId = user.EmissionPointId,
+            CompanyTimeZoneId = "America/Guayaquil" };
+        var accessor = new StaticOperationalContextAccessor(actor);
+        var notifications = new InternalNotificationService(db, accessor, new TenantAdministrationGuard(db),
+            [new PrivacyNotificationSource(db, Notices(db, actor), legal)], Clock);
+        Assert.True(Assert.Single((await notifications.ListAsync(1, 20)).Items,
+            x => x.Key.StartsWith("privacy:regularize-contract:")).Resolved);
+        await legal.PublishAsync(Release("v3"));
+        Assert.False(Assert.Single((await notifications.ListAsync(1, 20)).Items,
+            x => x.Key.StartsWith("privacy:regularize-contract:")).Resolved);
     }
 
     [Fact]
@@ -170,7 +190,8 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         Assert.Equal("PRIVACY_CONTRACT_NOT_APPLICABLE", (await Assert.ThrowsAsync<PlatformException>(() =>
             own.ConfirmAsync(new(actor.Username, Private, rep.Id, review.Document.Id, true, false)))).Message);
         await own.ConfirmAsync(new(actor.Username, Private, rep.Id, review.Document.Id, false, true));
-        Assert.Equal("PolicyReceived", (await db.PrivacyLegalEvidence.SingleAsync()).Kind);
+        Assert.Equal(new[] { "EnrollmentReceipt", "PolicyReceived" },
+            await db.PrivacyLegalEvidence.OrderBy(x => x.Kind).Select(x => x.Kind).ToArrayAsync());
         Assert.True((await new PlatformTenantService(db, platform, Clock, guard, own)
             .SetActiveAsync(companyId, true, new("synthetic own first activation"))).Company.IsActive);
     }

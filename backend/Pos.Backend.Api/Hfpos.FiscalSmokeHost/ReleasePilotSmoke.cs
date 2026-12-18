@@ -33,6 +33,7 @@ namespace Hfpos.FiscalSmokeHost;
 internal static class ReleasePilotSmoke
 {
     internal static string Step { get; private set; } = "configuration";
+    private const string TenantInitialPassword = "Synthetic-only-531-provisional";
     private const string TenantPassword = "Synthetic-only-531-tenant";
     private const string ProtectedValue = "Synthetic-only-531-protected-value";
     private const string ApplicationName = "HFPOS-SMOKE-ONLY";
@@ -100,9 +101,37 @@ internal static class ReleasePilotSmoke
             await PlatformBootstrap.RunAsync(scope.ServiceProvider.GetRequiredService<PosDbContext>(), new()
             { Enabled = true, Username = "smoke-platform", Email = "smoke-platform@example.invalid", Password = PlatformPassword });
         await LoginAsync(platform, "/api/platform/auth/login", "smoke-platform", PlatformPassword);
+        var legal = await PostAsync<PrivacyLegalDocument>(platform, "/api/platform/privacy/legal-releases",
+            new PrivacyLegalInput("synthetic-pilot-531", "Synthetic terms only", "Synthetic processing agreement only",
+                "Synthetic privacy policy only", "Synthetic approval for release rehearsal only", true));
         var provision = await PostAsync<TenantProvisionResult>(platform, "/api/platform/tenants", new TenantProvisionRequest(Guid.NewGuid(),
             new("SYNTHETIC HF One PILOT", "9000000000531", "America/Guayaquil"), new("Pilot source", "Synthetic avenue"),
-            new("Pilot point"), new("pilot-tenant", "pilot-tenant@example.invalid", TenantPassword)));
+            new("Pilot point"), new("pilot-tenant", "pilot-tenant@example.invalid", TenantInitialPassword)));
+        Assert.True(provision.Tenant.Company.FirstActivationPending);
+        Assert.False(provision.Tenant.Company.IsActive);
+        var tenantUrl = $"/api/platform/tenants/{provision.Tenant.Company.Id}";
+        var privacyUrl = $"{tenantUrl}/privacy";
+        var status = await GetAsync<PrivacyPlatformStatus>(platform, privacyUrl);
+        var representative = Assert.Single(status.Candidates, user => user.Username == "pilot-tenant");
+        await SendNoContentAsync(platform, HttpMethod.Put, $"{privacyUrl}/representation",
+            new PrivacyRepresentationInput(representative.Id, "Synthetic representative verification only", false, true));
+        await SendNoContentAsync(tenant, HttpMethod.Post, "/api/privacy/enrollment/handoff",
+            new PrivacyHandoffRequest("pilot-tenant", TenantInitialPassword, TenantPassword));
+        status = await GetAsync<PrivacyPlatformStatus>(platform, privacyUrl);
+        var representation = Assert.IsType<PrivacyRepresentationStatus>(status.Representation);
+        Assert.True(representation.HandoffComplete);
+        await SendNoContentAsync(platform, HttpMethod.Put, $"{privacyUrl}/representation/{representation.Id}/custody",
+            new PrivacyCustodyInput("Synthetic custody verification only", true));
+        var review = await PostAsync<PrivacyEnrollmentReview>(tenant, "/api/privacy/enrollment/review",
+            new PrivacyReviewRequest("pilot-tenant", TenantPassword));
+        Assert.Equal(legal.Id, review.Document.Id);
+        Assert.Equal(representation.Id, review.RepresentationId);
+        await SendNoContentAsync(tenant, HttpMethod.Post, "/api/privacy/enrollment/confirm",
+            new PrivacyEnrollmentConfirmation("pilot-tenant", TenantPassword, review.RepresentationId, review.Document.Id, true, true));
+        var activated = await PostAsync<PlatformTenantDetailDto>(platform, $"{tenantUrl}/activate",
+            new TenantLifecycleRequest("Synthetic pilot first activation"));
+        Assert.True(activated.Company.IsActive);
+        Assert.False(activated.Company.FirstActivationPending);
         await LoginAsync(tenant, "/api/Auth/login", "pilot-tenant", TenantPassword);
         Assert.Equal(HttpStatusCode.Unauthorized, (await tenant.GetAsync("/api/platform/tenants")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await platform.GetAsync("/api/Auth/me")).StatusCode);
@@ -315,6 +344,15 @@ internal static class ReleasePilotSmoke
     }
     private static async Task<T> GetAsync<T>(HttpClient client, string path)
     { using var response = await client.GetAsync(path); response.EnsureSuccessStatusCode(); return (await response.Content.ReadFromJsonAsync<T>())!; }
+
+    private static async Task SendNoContentAsync(HttpClient client, HttpMethod method, string path, object body)
+    {
+        Step = path;
+        using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+        using var response = await client.SendAsync(request);
+        Step = $"{path}/http-{(int)response.StatusCode}";
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
 
     private sealed class PilotFactory(string connection, string keys, bool wrongApplication = false) : WebApplicationFactory<Program>
     {

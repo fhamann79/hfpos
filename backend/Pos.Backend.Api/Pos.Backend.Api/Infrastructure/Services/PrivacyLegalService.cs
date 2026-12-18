@@ -16,6 +16,7 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
     internal const string Terms = "TermsAccepted";
     internal const string Dpa = "DpaAccepted";
     internal const string Policy = "PolicyReceived";
+    private const string EnrollmentReceipt = "EnrollmentReceipt";
     private static readonly PasswordHasher<User> Hasher = new();
     private static readonly User Dummy = new();
     private static readonly string DummyHash = Hasher.HashPassword(Dummy, Guid.NewGuid().ToString());
@@ -134,7 +135,10 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
         RequireCustody(eligibility.Rep, candidate.SessionVersion);
         var document = await GetCurrentUnderLockAsync(db) ?? throw Error("PRIVACY_LEGAL_RELEASE_UNAVAILABLE", 409);
         var recorded = await HasContractAsync(eligibility.Rep, document.Id);
-        var received = await Evidence(candidate.CompanyId, candidate.Id, document.Id).AnyAsync(x => x.Kind == Policy);
+        var evidence = Evidence(candidate.CompanyId, candidate.Id, document.Id);
+        var received = eligibility.FirstActivationPending
+            ? await evidence.AnyAsync(x => x.Kind == EnrollmentReceipt && x.RepresentationId == eligibility.Rep.Id)
+            : await evidence.AnyAsync(x => x.Kind == Policy);
         await tx.CommitAsync();
         return new(eligibility.Rep.Id, eligibility.Rep.OwnOperation, eligibility.FirstActivationPending,
             EnrollmentDocument(document, eligibility.Rep), recorded, received);
@@ -158,7 +162,12 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
             await AddEvidenceAsync(evidence, candidate, request.ReleaseId, Terms, rep.Id);
             await AddEvidenceAsync(evidence, candidate, request.ReleaseId, Dpa, rep.Id);
         }
-        if (request.ReceivedPolicy) await AddEvidenceAsync(evidence, candidate, request.ReleaseId, Policy, null);
+        if (request.ReceivedPolicy)
+        {
+            await AddEvidenceAsync(evidence, candidate, request.ReleaseId, Policy, null);
+            if (eligibility.FirstActivationPending)
+                await AddEvidenceAsync(evidence, candidate, request.ReleaseId, EnrollmentReceipt, rep.Id);
+        }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -226,6 +235,37 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
         await tx.CommitAsync();
     }
 
+    public async Task ReissueProvisionalAsync(int companyId, int representationId, PrivacyProvisionalReissue request)
+    {
+        var actor = await platform.GetRequiredContextAsync();
+        if (!request.Verified) throw Error("PRIVACY_REISSUE_VERIFICATION_REQUIRED");
+        var reference = RequireText(request.Reference, 240);
+        if (!PasswordPolicy.IsValid(request.NewProvisionalPassword)) throw Error("PASSWORD_POLICY_INVALID");
+        var hash = Hasher.HashPassword(Dummy, request.NewProvisionalPassword);
+
+        await using var tx = await guard.BeginChangeAsync(companyId);
+        await LockPlatformAsync(actor);
+        if (!await db.PrivacyTenants.AnyAsync(x => x.CompanyId == companyId && x.FirstActivationPending)
+            || !await db.Companies.AnyAsync(x => x.Id == companyId && !x.IsActive))
+            throw Error("PRIVACY_REISSUE_FIRST_ACTIVATION_ONLY", 409);
+        var rep = await ActiveRepresentation(companyId).SingleOrDefaultAsync(x => x.Id == representationId)
+            ?? throw Error("PRIVACY_REVIEW_STALE", 409);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == rep.UserId && u.CompanyId == companyId
+            && u.IsActive && u.Role.CompanyId == companyId && u.Role.IsActive)
+            ?? throw Error("PRIVACY_REPRESENTATIVE_NOT_ELIGIBLE", 409);
+        if (Hasher.VerifyHashedPassword(user, user.PasswordHash, request.NewProvisionalPassword) != PasswordVerificationResult.Failed)
+            throw Error("PRIVACY_REISSUE_PASSWORD_REUSED", 409);
+
+        await RevokeAsync(rep, actor.UserId);
+        user.PasswordHash = hash;
+        user.SessionVersion = checked(user.SessionVersion + 1);
+        db.PrivacyRepresentations.Add(new PrivacyRepresentation { CompanyId = companyId, UserId = user.Id,
+            OwnOperation = rep.OwnOperation, Reference = reference, VerifiedAt = clock.UtcNow, VerifiedByPlatformUserId = actor.UserId,
+            ReissuedFromId = rep.Id });
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
     internal static Task<PrivacyLegalRelease?> CurrentAsync(PosDbContext db) =>
         db.PrivacyLegalReleases.AsNoTracking().OrderByDescending(x => x.Id).FirstOrDefaultAsync();
 
@@ -241,13 +281,21 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
         if (releaseId is null) return false;
         var rep = await VerifiedRepresentationAsync(companyId);
         return rep is not null && await HasContractAsync(rep, releaseId.Value)
-            && await Evidence(companyId, rep.UserId, releaseId.Value).AnyAsync(x => x.Kind == Policy);
+            && await Evidence(companyId, rep.UserId, releaseId.Value)
+                .AnyAsync(x => x.Kind == EnrollmentReceipt && x.RepresentationId == rep.Id);
     }
 
     internal async Task<bool> HasTenantContractAsync(int companyId, int releaseId)
     {
-        var rep = await VerifiedRepresentationAsync(companyId);
-        return rep is not null && await HasContractAsync(rep, releaseId);
+        // Completed contracts remain evidence for this version even if the signer later rotates
+        // credentials or leaves. First activation and new signatures use the stricter current proof.
+        var signed = await db.PrivacyLegalEvidence
+            .Where(x => x.CompanyId == companyId && x.ReleaseId == releaseId && x.RepresentationId != null
+                && (x.Kind == Terms || x.Kind == Dpa))
+            .GroupBy(x => new { x.UserId, x.RepresentationId }).AnyAsync(g => g.Count() == 2);
+        if (signed) return true;
+        return await ActiveRepresentation(companyId).AnyAsync(x => x.OwnOperation)
+            && ValidOwnOperation(await db.Companies.Where(c => c.Id == companyId).Select(c => c.Ruc).SingleAsync());
     }
 
     private async Task<PrivacyRepresentation?> VerifiedRepresentationAsync(int companyId)

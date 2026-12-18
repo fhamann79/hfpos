@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -151,7 +153,7 @@ public sealed class SessionVersioningHttpTests(PostgresDatabaseFixture database)
             c.Type == AppClaims.Permission && c.Value == AppPermissions.CatalogProductPricesBatch);
 
         await using var context = database.CreateDbContext();
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync(TenantAdminBatchPriceMigrationTests.MigrationId);
         await AssertErrorAsync(await SendAsync(client, HttpMethod.Get, "/api/Auth/me", oldAdmin),
             HttpStatusCode.Unauthorized, "SESSION_STALE");
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/Auth/me", oldStaff)).StatusCode);

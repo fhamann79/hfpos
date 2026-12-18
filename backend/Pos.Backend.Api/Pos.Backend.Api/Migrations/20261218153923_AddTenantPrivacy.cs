@@ -136,12 +136,19 @@ namespace Pos.Backend.Api.Migrations
                     CustodyVerifiedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     CustodyVerifiedByPlatformUserId = table.Column<int>(type: "integer", nullable: true),
                     RevokedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    RevokedByPlatformUserId = table.Column<int>(type: "integer", nullable: true)
+                    RevokedByPlatformUserId = table.Column<int>(type: "integer", nullable: true),
+                    ReissuedFromId = table.Column<int>(type: "integer", nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_PrivacyRepresentations", x => x.Id);
                     table.UniqueConstraint("AK_PrivacyRepresentations_CompanyId_UserId_Id", x => new { x.CompanyId, x.UserId, x.Id });
+                    table.ForeignKey(
+                        name: "FK_PrivacyRepresentations_PrivacyRepresentations_CompanyId_Use~",
+                        columns: x => new { x.CompanyId, x.UserId, x.ReissuedFromId },
+                        principalTable: "PrivacyRepresentations",
+                        principalColumns: new[] { "CompanyId", "UserId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_PrivacyRepresentations_Companies_CompanyId",
                         column: x => x.CompanyId,
@@ -236,7 +243,7 @@ namespace Pos.Backend.Api.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_PrivacyLegalEvidence", x => x.Id);
-                    table.CheckConstraint("CK_PrivacyLegalEvidence_Kind", "(\"Kind\" = 'PolicyReceived' AND \"RepresentationId\" IS NULL) OR (\"Kind\" IN ('TermsAccepted', 'DpaAccepted') AND \"RepresentationId\" IS NOT NULL)");
+                    table.CheckConstraint("CK_PrivacyLegalEvidence_Kind", "(\"Kind\" = 'PolicyReceived' AND \"RepresentationId\" IS NULL) OR (\"Kind\" IN ('TermsAccepted', 'DpaAccepted', 'EnrollmentReceipt') AND \"RepresentationId\" IS NOT NULL)");
                     table.ForeignKey(
                         name: "FK_PrivacyLegalEvidence_Companies_CompanyId",
                         column: x => x.CompanyId,
@@ -340,6 +347,11 @@ namespace Pos.Backend.Api.Migrations
                 name: "IX_PrivacyRepresentations_CustodyVerifiedByPlatformUserId",
                 table: "PrivacyRepresentations",
                 column: "CustodyVerifiedByPlatformUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PrivacyRepresentations_CompanyId_UserId_ReissuedFromId",
+                table: "PrivacyRepresentations",
+                columns: new[] { "CompanyId", "UserId", "ReissuedFromId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_PrivacyRepresentations_RevokedByPlatformUserId",

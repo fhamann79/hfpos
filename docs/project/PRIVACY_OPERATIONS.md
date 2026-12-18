@@ -41,14 +41,22 @@ producción. Los [textos de trabajo](PRIVACY_LEGAL_DRAFTS.md) no son publicables
    provisional o cambiarla sin esa verificación no permite aceptar documentos.
    El control presume un operador autorizado que realiza la verificación; no
    sustituye la comprobación de identidad ni es una firma cualificada.
-4. El representante reautentica y revisa los textos exactos. Registra por
+4. Si se pierde la contraseña antes de la primera activación, Plataforma
+   verifica nuevamente identidad y facultad por el canal acreditado y
+   registra una referencia restringida al reemitir una provisional nueva.
+   Entregarla por canal seguro, sin registrarla en el expediente. Se revoca
+   la credencial y la revisión de representación anterior; sus documentos y
+   constancias permanecen en el historial, pero no habilitan la primera
+   activación. Repetir entrega, custodia verificada y confirmaciones con la
+   revisión nueva. En empresas ya activadas se usa la recuperación habitual.
+5. El representante reautentica y revisa los textos exactos. Registra por
    separado **aceptación contractual** (términos y encargo) y **recepción de
    política** (no consentimiento). Confirmación con versión y representación
    revisadas. Se conserva actor, empresa, fecha UTC y versión. Si cambia la
    versión o la custodia antes de activar, se debe revisar la vigente. Una
    nueva entrega conserva íntegra la revisión anterior y sus firmas; una
    revocación no reescribe la evidencia histórica.
-5. Plataforma usa la activación existente. El servidor revalida sesión,
+6. Plataforma usa la activación existente. El servidor revalida sesión,
    representación, custodia y evidencias bajo el mismo bloqueo de empresa
    que controla el cambio de estado. Suspender/reactivar un comercio ya
    operativo no activa este requisito de primera matrícula.
@@ -91,7 +99,9 @@ barrera en una sesión operativa.
    pendiente.
 2. El administrador configura y publica los avisos y revisa las constancias.
    La campana distingue el contrato o el caso propio del avance de los usuarios;
-   que todos reciban el aviso no vuelve vigente el contrato. No desactivar
+   que todos reciban el aviso no vuelve vigente el contrato. En operación,
+   la rotación de credenciales no invalida un contrato ya registrado para
+   la versión vigente. No desactivar
    empresas ni condicionar ventas/facturas por falta de evidencia.
 3. Usar el canal informado para derechos e incidentes. Verificar identidad
    proporcionalmente, derivar al responsable correcto, registrar fecha,

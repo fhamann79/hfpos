@@ -36,6 +36,7 @@ public sealed class PrivacyRepresentation
     public int? CustodyVerifiedByPlatformUserId { get; set; }
     public DateTime? RevokedAt { get; set; }
     public int? RevokedByPlatformUserId { get; set; }
+    public int? ReissuedFromId { get; set; }
 }
 
 public sealed class PrivacyLegalEvidence

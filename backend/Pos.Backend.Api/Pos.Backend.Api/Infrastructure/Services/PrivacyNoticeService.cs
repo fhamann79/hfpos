@@ -212,6 +212,7 @@ public sealed class PrivacyNoticeService(PosDbContext db, IOperationalContextAcc
                     join user in db.Users on evidence.UserId equals user.Id
                     where evidence.CompanyId == actor.CompanyId && user.CompanyId == actor.CompanyId
                         && (!own || evidence.UserId == actor.UserId)
+                        && (evidence.Kind == Terms || evidence.Kind == Dpa || evidence.Kind == Policy)
                     select new { Key = evidence.Id, evidence.Kind, DocumentId = release.Id, release.Version,
                         user.Username, evidence.RecordedAt };
         var notices = from receipt in db.PrivacyNoticeReceipts

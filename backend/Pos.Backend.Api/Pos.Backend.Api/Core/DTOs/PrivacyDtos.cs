@@ -7,6 +7,7 @@ public sealed record PrivacyLegalDocument(int Id, string Version, string Terms, 
 public sealed record PrivacyReviewRequest(string Username, string Password);
 public sealed record PrivacyHandoffRequest(string Username, string Password, string NewPassword);
 public sealed record PrivacyCustodyInput(string Reference, bool Verified);
+public sealed record PrivacyProvisionalReissue(string NewProvisionalPassword, string Reference, bool Verified);
 public sealed record PrivacyEnrollmentReview(int RepresentationId, bool OwnOperation, bool FirstActivationPending,
     PrivacyLegalDocument Document, bool ContractRecorded, bool PolicyReceived);
 public sealed record PrivacyEnrollmentConfirmation(string Username, string Password, int RepresentationId,

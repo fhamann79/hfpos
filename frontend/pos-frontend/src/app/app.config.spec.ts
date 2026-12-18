@@ -36,7 +36,7 @@ describe('Real application auth initializer and recovery navigation', () => {
   }
 
   it.each(['/login', '/login/', '/recover-access', '/recover-access/',
-    `/recover-access/complete#token=${secret}`, `/recover-access/complete/#token=${secret}`])
+    `/recover-access/complete#token=${secret}`, `/recover-access/complete/#token=${secret}`, '/matriculacion'])
     ('never bootstraps a stored expired tenant JWT on public route %s', async url => {
       const requests = configure(url);
       requests.expectNone(req => req.url.endsWith('/api/auth/me'));
@@ -109,6 +109,10 @@ describe('Real application auth initializer and recovery navigation', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await TestBed.inject(Router).navigateByUrl('/account/password');
+    const notifications = requests.expectOne(req => req.url.endsWith('/api/notifications')
+      && req.params.get('page') === '1');
+    expect(notifications.request.headers.get('Authorization')).toBe(`Bearer ${expiredJwt}`);
+    notifications.flush({ items: [], unread: 0, hasMore: false });
     await fixture.whenStable();
     fixture.detectChanges();
     expect(TestBed.inject(AuthGuard).canActivate()).toBe(true);

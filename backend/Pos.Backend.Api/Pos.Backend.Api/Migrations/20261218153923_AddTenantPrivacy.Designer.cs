@@ -2317,7 +2317,7 @@ namespace Pos.Backend.Api.Migrations
 
                     b.ToTable("PrivacyLegalEvidence", t =>
                         {
-                            t.HasCheckConstraint("CK_PrivacyLegalEvidence_Kind", "(\"Kind\" = 'PolicyReceived' AND \"RepresentationId\" IS NULL) OR (\"Kind\" IN ('TermsAccepted', 'DpaAccepted') AND \"RepresentationId\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_PrivacyLegalEvidence_Kind", "(\"Kind\" = 'PolicyReceived' AND \"RepresentationId\" IS NULL) OR (\"Kind\" IN ('TermsAccepted', 'DpaAccepted', 'EnrollmentReceipt') AND \"RepresentationId\" IS NOT NULL)");
                         });
                 });
 
@@ -2477,6 +2477,9 @@ namespace Pos.Backend.Api.Migrations
                         .HasMaxLength(240)
                         .HasColumnType("character varying(240)");
 
+                    b.Property<int?>("ReissuedFromId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2505,6 +2508,8 @@ namespace Pos.Backend.Api.Migrations
                     b.HasIndex("UserId");
 
                     b.HasIndex("VerifiedByPlatformUserId");
+
+                    b.HasIndex("CompanyId", "UserId", "ReissuedFromId");
 
                     b.ToTable("PrivacyRepresentations");
                 });
@@ -4730,6 +4735,12 @@ namespace Pos.Backend.Api.Migrations
                     b.HasOne("Pos.Backend.Api.Core.Entities.PlatformUser", null)
                         .WithMany()
                         .HasForeignKey("RevokedByPlatformUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PrivacyRepresentation", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "UserId", "ReissuedFromId")
+                        .HasPrincipalKey("CompanyId", "UserId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Pos.Backend.Api.Core.Entities.User", null)

@@ -40,6 +40,25 @@ import { privacyError } from './privacy-errors';
               <label class="privacy-check"><input type="checkbox" [(ngModel)]="revokeConfirmed" /> Confirmo la revocación de esta facultad.</label>
               <button pButton severity="danger" type="button" (click)="revoke(representative.id)" [disabled]="!revokeConfirmed">Revocar facultad</button>
             </fieldset>
+            @if (state.firstActivationPending) {
+              <details>
+                <summary>Reemitir contraseña provisional</summary>
+                <fieldset [disabled]="busy()">
+                  <legend>Recuperación de primera matrícula</legend>
+                  <label>Referencia de verificación de identidad y facultad
+                    <input pInputText [(ngModel)]="reissueRef" maxlength="240" />
+                  </label>
+                  <label>Nueva contraseña provisional
+                    <input pInputText [(ngModel)]="provisionalPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" />
+                  </label>
+                  <label class="privacy-check"><input type="checkbox" [(ngModel)]="reissueVerified" />
+                    Verifiqué la identidad y facultad del representante por un canal seguro.
+                  </label>
+                  <button pButton type="button" (click)="reissue(representative.id)" [disabled]="!reissueVerified
+                    || !reissueRef.trim() || provisionalPassword.length < 12">Reemitir contraseña</button>
+                </fieldset>
+              </details>
+            }
           }
           <fieldset [disabled]="busy()">
             <legend>Designación del representante</legend>
@@ -100,6 +119,9 @@ export class PlatformPrivacy implements OnInit {
   custodyRef = '';
   custodyVerified = false;
   revokeConfirmed = false;
+  reissueRef = '';
+  reissueVerified = false;
+  provisionalPassword = '';
   readonly legal: LegalPublication = { version: '', approvalReference: '', terms: '', processingAgreement: '', policy: '', confirmed: false };
 
   ngOnInit() { if (this.companyId) this.reload(); }
@@ -114,6 +136,12 @@ export class PlatformPrivacy implements OnInit {
   revoke(id: number) { this.mutate(this.api.revoke(this.companyId, id)); }
   custody(id: number) {
     this.mutate(this.api.custody(this.companyId, id, this.custodyRef, this.custodyVerified));
+  }
+  reissue(id: number) {
+    const request = this.api.reissue(this.companyId, id, this.provisionalPassword, this.reissueRef, this.reissueVerified);
+    this.provisionalPassword = '';
+    this.reissueVerified = false;
+    this.mutate(request);
   }
   publish() {
     this.run(this.api.publishLegal(this.legal), value => {
