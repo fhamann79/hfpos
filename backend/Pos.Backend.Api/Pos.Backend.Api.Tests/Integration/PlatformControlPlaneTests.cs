@@ -7,6 +7,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -117,12 +118,13 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
     {
         const string provisional = "synthetic-reissue-initial-193";
         const string recovered = "synthetic-reissue-owned-193";
+        const string companyBUsername = "admin-privacy-http-b";
         var actor = await ActorAsync();
         await using var db = database.CreateDbContext();
         var service = Service(db, actor);
         var a = (await service.ProvisionAsync(Request("privacy-http-a", 19351))).Tenant.Company.Id;
         var b = (await service.ProvisionAsync(Request("privacy-http-b", 19352))).Tenant.Company.Id;
-        await CompleteFirstActivationAsync(actor, b, "admin-privacy-http-b");
+        await CompleteFirstActivationAsync(actor, b, companyBUsername);
         using var factory = new PlatformApiFactory(database);
         using var platform = factory.CreateClient();
         using var enrollment = factory.CreateClient();
@@ -190,7 +192,7 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
             409, "PRIVACY_REISSUE_FIRST_ACTIVATION_ONLY");
 
         companyA.DefaultRequestHeaders.Authorization = new("Bearer", await LoginAsync(companyA, "/api/auth/login", username, recovered));
-        companyB.DefaultRequestHeaders.Authorization = new("Bearer", await LoginAsync(companyB, "/api/auth/login", "admin-privacy-http-b", OwnedPassword));
+        companyB.DefaultRequestHeaders.Authorization = new("Bearer", await LoginAsync(companyB, "/api/auth/login", companyBUsername, OwnedPassword));
         Assert.Equal(HttpStatusCode.Unauthorized, (await platform.GetAsync("/api/privacy/me")).StatusCode);
         Assert.Contains((await companyA.GetAsync(privacyRoute)).StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden });
         var fields = new PrivacyNoticeFields("Synthetic A public controller", "a@example.invalid",
@@ -216,6 +218,39 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         Assert.Contains("Public A buyer notice", publicBody);
         Assert.DoesNotContain("Private A user notice", publicBody);
         Assert.DoesNotContain("Unpublished replacement", publicBody);
+
+        var cashier = new User
+        {
+            CompanyId = a, EstablishmentId = representative.EstablishmentId, EmissionPointId = representative.EmissionPointId,
+            RoleId = await db.Roles.Where(x => x.CompanyId == a && x.Code == AppRoles.Cashier).Select(x => x.Id).SingleAsync(),
+            Username = "cashier-privacy-http-a", Email = "cashier-privacy-http-a@test.local", IsActive = true, CreatedAt = DateTime.UtcNow
+        };
+        cashier.PasswordHash = new PasswordHasher<User>().HashPassword(cashier, Password);
+        db.Users.Add(cashier);
+        await db.SaveChangesAsync();
+        using var cashierClient = factory.CreateClient();
+        cashierClient.DefaultRequestHeaders.Authorization = new("Bearer", await LoginAsync(cashierClient, "/api/auth/login", cashier.Username));
+        CheckNoContent(await cashierClient.PostAsJsonAsync("/api/privacy/versions/1/receive", new PrivacyConfirmation(true)));
+
+        const string companyEvidence = "/api/privacy/evidence?own=false";
+        const string ownEvidence = "/api/privacy/evidence?own=true";
+        await ErrorAsync(await cashierClient.GetAsync(companyEvidence), 403, "PRIVACY_PERMISSION_REQUIRED");
+        var cashierReceipt = Assert.Single(await ReadSuccess<PrivacyEvidenceEntry[]>(await cashierClient.GetAsync(ownEvidence)));
+        Assert.Equal(cashier.Username, cashierReceipt.Username);
+        Assert.Equal("NoticeReceived", cashierReceipt.Kind);
+
+        var companyAOwn = await ReadSuccess<PrivacyEvidenceEntry[]>(await companyA.GetAsync(ownEvidence));
+        Assert.Contains(companyAOwn, row => row.Kind == "PolicyReceived");
+        Assert.All(companyAOwn, row => Assert.Equal(username, row.Username));
+
+        var companyAEvidence = await ReadSuccess<PrivacyEvidenceEntry[]>(await companyA.GetAsync(companyEvidence));
+        Assert.Contains(companyAEvidence, row => row.Username == username && row.Kind == "PolicyReceived");
+        Assert.Contains(cashierReceipt, companyAEvidence);
+        Assert.All(companyAEvidence, row => Assert.Contains(row.Username, new[] { username, cashier.Username }));
+
+        var companyBEvidence = await ReadSuccess<PrivacyEvidenceEntry[]>(await companyB.GetAsync(companyEvidence));
+        Assert.Contains(companyBEvidence, row => row.Kind == "PolicyReceived");
+        Assert.All(companyBEvidence, row => Assert.Equal(companyBUsername, row.Username));
     }
 
     [Fact]
