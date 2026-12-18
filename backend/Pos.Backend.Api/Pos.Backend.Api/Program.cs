@@ -54,6 +54,10 @@ builder.Services.AddScoped<IPlatformAuthService, PlatformAuthService>();
 builder.Services.AddScoped<PasswordRecoveryService>();
 builder.Services.AddScoped<IPlatformContextAccessor, PlatformContextAccessor>();
 builder.Services.AddScoped<IPlatformTenantService, PlatformTenantService>();
+builder.Services.AddScoped<PrivacyLegalService>();
+builder.Services.AddScoped<PrivacyNoticeService>();
+builder.Services.AddScoped<InternalNotificationService>();
+builder.Services.AddScoped<IInternalNotificationSource, PrivacyNotificationSource>();
 builder.Services.AddScoped<TenantAdministrationGuard>();
 builder.Services.AddScoped<IMasterDataLifecycleService, MasterDataLifecycleService>();
 builder.Services.AddScoped<IProductCostService, ProductCostService>();
@@ -178,7 +182,9 @@ builder.Services.AddAuthorization(options =>
         AppPermissions.AdminUsersWrite,
         AppPermissions.UsersRecoveryManage,
         AppPermissions.AdminRolesRead,
-        AppPermissions.AdminRolesWrite
+        AppPermissions.AdminRolesWrite,
+        AppPermissions.PrivacyNoticeManage,
+        AppPermissions.PrivacyEvidenceRead
     });
 });
 

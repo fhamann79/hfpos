@@ -1,0 +1,15 @@
+:host { display: block; }
+.privacy-standalone { max-inline-size: 52rem; margin: 2rem auto; padding: 1rem; }
+.privacy-content { max-inline-size: 76rem; }
+fieldset { border: 1px solid var(--p-content-border-color, #cbd5e1); border-radius: 6px; padding: 1rem; min-inline-size: 0; margin-block: 1rem; }
+label { display: grid; gap: .35rem; margin-block: .55rem; min-inline-size: 0; }
+label :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-inline-size: 0; }
+select, textarea { font: inherit; }
+textarea { min-block-size: 4rem; resize: vertical; }
+.privacy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+.privacy-actions { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-block: .65rem; }
+.privacy-document { white-space: pre-wrap; overflow-wrap: anywhere; padding: .85rem; border: 1px solid var(--p-content-border-color, #cbd5e1); border-radius: 6px; }
+.privacy-check { display: flex; align-items: flex-start; gap: .5rem; }
+.privacy-error { color: var(--p-red-700, #9d2424); }
+.privacy-list { padding-inline-start: 1.25rem; }
+.privacy-list li { margin-block: .4rem; }

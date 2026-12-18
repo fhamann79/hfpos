@@ -13,10 +13,13 @@ using Pos.Backend.Api.Infrastructure.Data;
 namespace Pos.Backend.Api.Infrastructure.Services;
 
 public sealed class PlatformTenantService(PosDbContext database, IPlatformContextAccessor accessor,
-    IBusinessClockService clock, TenantAdministrationGuard guard) : IPlatformTenantService
+    IBusinessClockService clock, TenantAdministrationGuard guard, PrivacyLegalService privacy) : IPlatformTenantService
 {
-    private static readonly Expression<Func<Company, PlatformTenantDto>> CompanyProjection = c => new()
-    { Id = c.Id, Name = c.Name, Ruc = c.Ruc, TimeZoneId = c.TimeZoneId, IsActive = c.IsActive, CreatedAt = c.CreatedAt };
+    private Expression<Func<Company, PlatformTenantDto>> CompanyProjection => c => new()
+    {
+        Id = c.Id, Name = c.Name, Ruc = c.Ruc, TimeZoneId = c.TimeZoneId, IsActive = c.IsActive, CreatedAt = c.CreatedAt,
+        FirstActivationPending = database.PrivacyTenants.Any(p => p.CompanyId == c.Id && p.FirstActivationPending)
+    };
     private static readonly Expression<Func<PlatformTenantEvent, PlatformTenantEventDto>> EventProjection = e =>
         new(e.Id, e.EventType.ToString(), e.PlatformUser.Username, e.Reason, e.CreatedAt);
 
@@ -28,9 +31,13 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
         if (!string.IsNullOrWhiteSpace(search)) query = query.Where(c => c.Name.Contains(search) || c.Ruc.Contains(search));
         if (!string.IsNullOrWhiteSpace(request.Status))
         {
-            if (request.Status is not ("Active" or "Suspended")) throw new PlatformException("TENANT_STATUS_INVALID");
-            var active = request.Status == "Active";
-            query = query.Where(c => c.IsActive == active);
+            query = request.Status switch
+            {
+                "Active" => query.Where(c => c.IsActive),
+                "Suspended" => query.Where(c => !c.IsActive && !database.PrivacyTenants.Any(p => p.CompanyId == c.Id && p.FirstActivationPending)),
+                "PendingActivation" => query.Where(c => database.PrivacyTenants.Any(p => p.CompanyId == c.Id && p.FirstActivationPending)),
+                _ => throw new PlatformException("TENANT_STATUS_INVALID")
+            };
         }
         var page = Math.Clamp(request.Page, 1, 1_000_000);
         var size = Math.Clamp(request.PageSize, 1, 200);
@@ -95,7 +102,7 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
             var now = clock.UtcNow;
             var company = new Company { Name = request.Company.Name, Ruc = request.Company.Ruc,
                 MatrixAddress = request.InitialEstablishment.Address,
-                TimeZoneId = request.Company.TimeZoneId, IsActive = true, CreatedAt = now };
+                TimeZoneId = request.Company.TimeZoneId, IsActive = false, CreatedAt = now };
             var establishment = new Establishment { Company = company, Code = request.InitialEstablishment.Code, Name = request.InitialEstablishment.Name,
                 Address = request.InitialEstablishment.Address!, IsActive = true, CreatedAt = now };
             var point = new EmissionPoint { Establishment = establishment, Code = request.InitialEmissionPoint.Code, Name = request.InitialEmissionPoint.Name,
@@ -104,6 +111,7 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
             database.Establishments.Add(establishment);
             database.EmissionPoints.Add(point);
             await database.SaveChangesAsync();
+            database.PrivacyTenants.Add(new PrivacyTenant { CompanyId = company.Id, FirstActivationPending = true });
             // Only insert missing global catalog entries; never mutate existing/global permissions.
             foreach (var permission in TenantDefaults.Permissions)
                 await database.Database.ExecuteSqlInterpolatedAsync($@"INSERT INTO ""Permissions""
@@ -160,6 +168,7 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
             {
                 var reason = request.Reason?.Trim();
                 if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500) throw new PlatformException("TENANT_REASON_REQUIRED");
+                if (active) await privacy.EnsureFirstActivationAsync(id);
                 company.IsActive = active;
                 if (!active)
                 {

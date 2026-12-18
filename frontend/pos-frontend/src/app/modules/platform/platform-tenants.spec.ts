@@ -10,7 +10,7 @@ import { PlatformApi } from './platform-api.service';
 import { PlatformStore } from './platform.store';
 import { PlatformPage, ProvisionResult, Tenant, TenantDetail, TenantEvent } from './platform.model';
 
-const tenant: Tenant = { id: 1, name: 'Synthetic Tenant', ruc: '1790000000001', timeZoneId: 'America/Guayaquil', isActive: true, createdAt: '2026-09-30T12:00:00Z' };
+const tenant: Tenant = { id: 1, name: 'Synthetic Tenant', ruc: '1790000000001', timeZoneId: 'America/Guayaquil', isActive: true, firstActivationPending: false, createdAt: '2026-09-30T12:00:00Z' };
 const detail: TenantDetail = { company: tenant, establishmentCount: 1, activeEstablishmentCount: 1, emissionPointCount: 1,
   activeEmissionPointCount: 1, userCount: 1, activeUserCount: 1, events: [] };
 const emptyEvents = { items: [], totalItems: 0, page: 1, pageSize: 10, totalPages: 0 };

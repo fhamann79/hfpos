@@ -7,6 +7,7 @@ import { AvatarModule } from 'primeng/avatar';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { PermissionService } from '../../../core/services/permission.service';
 import { NavigationItemConfig, NAVIGATION_ITEMS } from '../../../core/constants/feature-access';
+import { NotificationBell } from './notification-bell';
 
 interface MenuItem {
   label: string;
@@ -25,6 +26,7 @@ interface MenuItem {
     ToolbarModule,
     ButtonModule,
     AvatarModule,
+    NotificationBell,
   ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.scss',

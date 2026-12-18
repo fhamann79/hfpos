@@ -1,5 +1,5 @@
 export interface PlatformMe { id: number; username: string; email: string; role: 'PLATFORM_ADMIN'; }
-export interface Tenant { id: number; name: string; ruc: string; timeZoneId: string; isActive: boolean; createdAt: string; }
+export interface Tenant { id: number; name: string; ruc: string; timeZoneId: string; isActive: boolean; firstActivationPending: boolean; createdAt: string; }
 export interface TenantEvent { id: number; eventType: 'Provisioned' | 'Suspended' | 'Reactivated'; platformUsername: string; reason: string | null; createdAt: string; }
 export interface TenantDetail {
   company: Tenant; establishmentCount: number; activeEstablishmentCount: number;

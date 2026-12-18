@@ -16,6 +16,14 @@ public class PosDbContext : DbContext
     public DbSet<PasswordSecurityAudit> PasswordSecurityAudits { get; set; }
     public DbSet<PlatformUser> PlatformUsers { get; set; }
     public DbSet<PlatformTenantEvent> PlatformTenantEvents { get; set; }
+    public DbSet<PrivacyTenant> PrivacyTenants => Set<PrivacyTenant>();
+    public DbSet<PrivacyRepresentation> PrivacyRepresentations => Set<PrivacyRepresentation>();
+    public DbSet<PrivacyLegalRelease> PrivacyLegalReleases => Set<PrivacyLegalRelease>();
+    public DbSet<PrivacyLegalEvidence> PrivacyLegalEvidence => Set<PrivacyLegalEvidence>();
+    public DbSet<PrivacyNoticeDraft> PrivacyNoticeDrafts => Set<PrivacyNoticeDraft>();
+    public DbSet<PrivacyNotice> PrivacyNotices => Set<PrivacyNotice>();
+    public DbSet<PrivacyNoticeReceipt> PrivacyNoticeReceipts => Set<PrivacyNoticeReceipt>();
+    public DbSet<InternalNotificationRead> InternalNotificationReads => Set<InternalNotificationRead>();
     public DbSet<Role> Roles { get; set; }
     public DbSet<Permission> Permissions { get; set; }
     public DbSet<RolePermission> RolePermissions { get; set; }
@@ -60,6 +68,7 @@ public class PosDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        PrivacyModel.Configure(modelBuilder);
 
         modelBuilder.Entity<PosFavoriteList>(entity =>
         {

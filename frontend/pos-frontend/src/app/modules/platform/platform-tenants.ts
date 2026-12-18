@@ -42,7 +42,8 @@ export class PlatformTenants implements OnInit, OnDestroy {
   readonly eventTotal = signal(0);
   readonly eventLoading = signal(false);
   search = ''; status: string | null = null; first = 0; rows = 20; eventFirst = 0;
-  readonly statuses = [{ label: 'Todos', value: null }, { label: 'Activo', value: 'Active' }, { label: 'Suspendido', value: 'Suspended' }];
+  readonly statuses = [{ label: 'Todos', value: null }, { label: 'Activo', value: 'Active' }, { label: 'Suspendido', value: 'Suspended' },
+    { label: 'Primera activación pendiente', value: 'PendingActivation' }];
   provisionVisible = false; detailVisible = false;
   lifecycleTarget: Tenant | null = null; lifecycleActive = false; reason = '';
   private requestId: string | null = null;

@@ -1648,6 +1648,28 @@ namespace Pos.Backend.Api.Migrations
                     b.ToTable("InitialDataBatches");
                 });
 
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.InternalNotificationRead", b =>
+                {
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(96)
+                        .HasColumnType("character varying(96)");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CompanyId", "UserId", "Key");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("InternalNotificationReads");
+                });
+
             modelBuilder.Entity("Pos.Backend.Api.Core.Entities.InventoryMovement", b =>
                 {
                     b.Property<int>("Id")
@@ -2244,6 +2266,266 @@ namespace Pos.Backend.Api.Migrations
                     b.HasKey("CompanyId");
 
                     b.ToTable("PosFavoriteLists");
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyLegalEvidence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(18)
+                        .HasColumnType("character varying(18)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ReleaseId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RepresentationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReleaseId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CompanyId", "UserId", "ReleaseId")
+                        .IsUnique()
+                        .HasFilter("\"RepresentationId\" IS NULL");
+
+                    b.HasIndex("CompanyId", "UserId", "RepresentationId");
+
+                    b.HasIndex("CompanyId", "UserId", "ReleaseId", "Kind", "RepresentationId")
+                        .IsUnique()
+                        .HasFilter("\"RepresentationId\" IS NOT NULL");
+
+                    b.ToTable("PrivacyLegalEvidence", t =>
+                        {
+                            t.HasCheckConstraint("CK_PrivacyLegalEvidence_Kind", "(\"Kind\" = 'PolicyReceived' AND \"RepresentationId\" IS NULL) OR (\"Kind\" IN ('TermsAccepted', 'DpaAccepted') AND \"RepresentationId\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyLegalRelease", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ApprovalReference")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<int>("PlatformUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Policy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProcessingAgreement")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Terms")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlatformUserId");
+
+                    b.HasIndex("Version")
+                        .IsUnique();
+
+                    b.ToTable("PrivacyLegalReleases");
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyNotice", b =>
+                {
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BuyersText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("DraftRevision")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PublishedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UsersText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("CompanyId", "Version");
+
+                    b.HasIndex("PublishedByUserId");
+
+                    b.HasIndex("CompanyId", "DraftRevision")
+                        .IsUnique();
+
+                    b.ToTable("PrivacyNotices");
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyNoticeDraft", b =>
+                {
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("Revision")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CompanyId");
+
+                    b.ToTable("PrivacyNoticeDrafts");
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyNoticeReceipt", b =>
+                {
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CompanyId", "UserId", "Version");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CompanyId", "Version");
+
+                    b.ToTable("PrivacyNoticeReceipts");
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyRepresentation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CustodyReference")
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<DateTime?>("CustodyVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CustodyVerifiedByPlatformUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("HandoffAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("HandoffSessionVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("OwnOperation")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RevokedByPlatformUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("VerifiedByPlatformUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasFilter("\"RevokedAt\" IS NULL");
+
+                    b.HasIndex("CustodyVerifiedByPlatformUserId");
+
+                    b.HasIndex("RevokedByPlatformUserId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("VerifiedByPlatformUserId");
+
+                    b.ToTable("PrivacyRepresentations");
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyTenant", b =>
+                {
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("FirstActivationPending")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("PublicNoticeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RegularizationCommunicatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CompanyId");
+
+                    b.HasIndex("PublicNoticeId")
+                        .IsUnique();
+
+                    b.ToTable("PrivacyTenants");
                 });
 
             modelBuilder.Entity("Pos.Backend.Api.Core.Entities.Product", b =>
@@ -4146,6 +4428,21 @@ namespace Pos.Backend.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.InternalNotificationRead", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Pos.Backend.Api.Core.Entities.InventoryMovement", b =>
                 {
                     b.HasOne("Pos.Backend.Api.Core.Entities.Company", "Company")
@@ -4336,6 +4633,121 @@ namespace Pos.Backend.Api.Migrations
                         .WithOne()
                         .HasForeignKey("Pos.Backend.Api.Core.Entities.PosFavoriteList", "CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyLegalEvidence", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PrivacyLegalRelease", null)
+                        .WithMany()
+                        .HasForeignKey("ReleaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PrivacyRepresentation", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "UserId", "RepresentationId")
+                        .HasPrincipalKey("CompanyId", "UserId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyLegalRelease", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PlatformUser", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyNotice", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyNoticeDraft", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.Company", null)
+                        .WithOne()
+                        .HasForeignKey("Pos.Backend.Api.Core.Entities.PrivacyNoticeDraft", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyNoticeReceipt", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PrivacyNotice", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "Version")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyRepresentation", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PlatformUser", null)
+                        .WithMany()
+                        .HasForeignKey("CustodyVerifiedByPlatformUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PlatformUser", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedByPlatformUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PlatformUser", null)
+                        .WithMany()
+                        .HasForeignKey("VerifiedByPlatformUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyTenant", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.Company", null)
+                        .WithOne()
+                        .HasForeignKey("Pos.Backend.Api.Core.Entities.PrivacyTenant", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

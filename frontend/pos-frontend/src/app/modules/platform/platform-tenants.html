@@ -2,6 +2,7 @@
   <header class="platform-header">
     <div class="heading"><i class="pi pi-building" aria-hidden="true"></i><div><small>HF One Plataforma</small><h1>Tenants</h1></div></div>
     <a routerLink="/platform/accounts">Cuentas</a>
+    <a routerLink="/platform/privacy">Documentos de privacidad</a>
     <div class="header-actions"><span>{{ store.me()?.username }}</span><p-button label="Cerrar sesión" icon="pi pi-sign-out" severity="secondary" [text]="true" (onClick)="logout()" /></div>
   </header>
   <section class="tenant-directory">
@@ -20,10 +21,11 @@
       <ng-template #header><tr><th class="id">ID</th><th class="name">Nombre</th><th>RUC</th><th>Zona horaria</th><th>Estado</th><th>Creación</th><th class="actions">Acciones</th></tr></ng-template>
       <ng-template #body let-tenant><tr>
         <td>{{ tenant.id }}</td><td class="name"><strong>{{ tenant.name }}</strong></td><td>{{ tenant.ruc }}</td><td>{{ tenant.timeZoneId }}</td>
-        <td><p-tag [value]="tenant.isActive ? 'Activo' : 'Suspendido'" [severity]="tenant.isActive ? 'success' : 'warn'" /></td>
+        <td><p-tag [value]="tenant.isActive ? 'Activo' : tenant.firstActivationPending ? 'Activación pendiente' : 'Suspendido'" [severity]="tenant.isActive ? 'success' : 'warn'" /></td>
         <td>{{ tenant.createdAt | date:'dd/MM/yyyy HH:mm' }}</td><td class="actions"><div>
           <p-button label="Detalle" icon="pi pi-eye" severity="secondary" [text]="true" (onClick)="openDetail(tenant)" />
-          <p-button [label]="tenant.isActive ? 'Suspender' : 'Reactivar'" [icon]="tenant.isActive ? 'pi pi-pause' : 'pi pi-play'"
+          <a [routerLink]="['/platform/tenants', tenant.id, 'privacy']">Privacidad</a>
+          <p-button [label]="tenant.isActive ? 'Suspender' : tenant.firstActivationPending ? 'Activar' : 'Reactivar'" [icon]="tenant.isActive ? 'pi pi-pause' : 'pi pi-play'"
             [severity]="tenant.isActive ? 'warn' : 'success'" [text]="true" (onClick)="openLifecycle(tenant, !tenant.isActive)" />
         </div></td>
       </tr></ng-template>
@@ -49,7 +51,7 @@
       <h3>Administrador inicial</h3>
       <label><span>Usuario</span><input pInputText formControlName="username" maxlength="100" autocomplete="off" /></label>
       <label><span>Email</span><input pInputText formControlName="email" type="email" maxlength="320" autocomplete="off" /></label>
-      <label class="wide"><span>Contraseña</span><input pInputText formControlName="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" /></label>
+      <label class="wide"><span>Contraseña inicial</span><input pInputText formControlName="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" /></label>
     </fieldset>
     @if (error()) { <p-message severity="error" [text]="error()" /> }
     <div class="dialog-actions"><p-button label="Cancelar" severity="secondary" [text]="true" [disabled]="saving()" (onClick)="provisionVisible = false; closeProvision()" />
@@ -57,7 +59,7 @@
   </form>
 </p-dialog>
 
-<p-dialog [header]="lifecycleActive ? 'Reactivar empresa' : 'Suspender empresa'" [visible]="!!lifecycleTarget"
+<p-dialog [header]="lifecycleActive ? (lifecycleTarget?.firstActivationPending ? 'Activar empresa' : 'Reactivar empresa') : 'Suspender empresa'" [visible]="!!lifecycleTarget"
   (visibleChange)="!$event && !saving() && (lifecycleTarget = null)" [modal]="true" [closable]="!saving()" [closeOnEscape]="!saving()"
   [style]="{width:'480px',maxWidth:'96vw'}">
   <p><strong>{{ lifecycleTarget?.name }}</strong></p>
@@ -65,14 +67,14 @@
   <label class="reason"><span>Motivo</span><textarea pInputText [(ngModel)]="reason" maxlength="500" rows="3" [disabled]="saving()"></textarea></label>
   @if (error()) { <p-message severity="error" [text]="error()" /> }
   <div class="dialog-actions"><p-button label="Cancelar" severity="secondary" [text]="true" [disabled]="saving()" (onClick)="lifecycleTarget = null" />
-    <p-button [label]="lifecycleActive ? 'Reactivar' : 'Suspender'" [icon]="lifecycleActive ? 'pi pi-play' : 'pi pi-pause'"
+    <p-button [label]="lifecycleActive ? (lifecycleTarget?.firstActivationPending ? 'Activar' : 'Reactivar') : 'Suspender'" [icon]="lifecycleActive ? 'pi pi-play' : 'pi pi-pause'"
       [severity]="lifecycleActive ? 'success' : 'warn'" [loading]="saving()" [disabled]="saving()" (onClick)="lifecycle()" /></div>
 </p-dialog>
 
 <p-dialog header="Detalle de empresa" [visible]="detailVisible" (visibleChange)="!$event && closeDetail()" [modal]="true" [style]="{width:'880px',maxWidth:'96vw'}">
   @if (detailLoading()) { <p>Cargando empresa…</p> }
   @if (detail(); as tenant) {
-    <div class="detail-heading"><h2>{{ tenant.company.name }}</h2><p-tag [value]="tenant.company.isActive ? 'Activo' : 'Suspendido'" [severity]="tenant.company.isActive ? 'success' : 'warn'" /></div>
+    <div class="detail-heading"><h2>{{ tenant.company.name }}</h2><p-tag [value]="tenant.company.isActive ? 'Activo' : tenant.company.firstActivationPending ? 'Activación pendiente' : 'Suspendido'" [severity]="tenant.company.isActive ? 'success' : 'warn'" /></div>
     <dl class="detail-facts"><div><dt>RUC</dt><dd>{{ tenant.company.ruc }}</dd></div><div><dt>Zona horaria</dt><dd>{{ tenant.company.timeZoneId }}</dd></div>
       <div><dt>Creación</dt><dd>{{ tenant.company.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
       <div><dt>Establecimientos activos / total</dt><dd>{{ tenant.activeEstablishmentCount }} / {{ tenant.establishmentCount }}</dd></div>

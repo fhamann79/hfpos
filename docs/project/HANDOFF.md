@@ -30,8 +30,11 @@ conserva `AdminUsersRead`; muestra razón social y estructura con
 `OpStructureRead` (la misma política de las opciones de edición), y nombre
 comercial o razón social más RUC con `FiscalSettingsRead`. Las asignaciones
 no cambian y la falta de etiquetas no impide listar. El lote se desplegó en
-RC14. #193 (datos personales) sigue en el [backlog](BACKLOG.md)
-sin activar. [#195 (UX de Inventario)](BACKLOG.md) quedó integrado y
+RC14. [#193 (datos personales)](https://github.com/fhamann79/hfpos/issues/193)
+está autorizado para desarrollo R3, no para merge, release o producción.
+Consultar [flujos, migración, gates y recorrido sintético](PRIVACY_OPERATIONS.md)
+y [borradores no publicables](PRIVACY_LEGAL_DRAFTS.md).
+[#195 (UX de Inventario)](BACKLOG.md) quedó integrado y
 aceptado en sintético e incluido desde RC14. Para retomar operaciones, partir
 del [cierre RC15](RC15_OPERATIONS.md) y la
 [metodología de #201](../deployment-runbook.md#operacion-supervisada-201).

@@ -33,6 +33,7 @@ namespace Pos.Backend.Api.Tests.Integration;
 public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) : IAsyncLifetime
 {
     private const string Password = "synthetic-platform-password-518";
+    private const string OwnedPassword = "synthetic-representative-password-193";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
     public Task InitializeAsync() => database.ResetDataAsync();
     public Task DisposeAsync() => Task.CompletedTask;
@@ -66,7 +67,7 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
     }
 
     [Fact]
-    public async Task Provision_from_migrations_without_demo_seed_builds_complete_graph_and_initial_admin_login()
+    public async Task Provision_builds_complete_graph_and_requires_verified_custody_and_contract_before_login()
     {
         var actor = await ActorAsync();
         await using var context = database.CreateDbContext();
@@ -77,7 +78,8 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         Assert.Equal(1, result.Tenant.EstablishmentCount);
         Assert.Equal(1, result.Tenant.EmissionPointCount);
         Assert.Equal(1, result.Tenant.ActiveUserCount);
-        Assert.True(result.Tenant.Company.IsActive);
+        Assert.False(result.Tenant.Company.IsActive);
+        Assert.True(result.Tenant.Company.FirstActivationPending);
         Assert.Equal("001", (await context.Establishments.SingleAsync()).Code);
         Assert.Equal("Synthetic test avenue 123", (await context.Establishments.SingleAsync()).Address);
         Assert.Equal("001", (await context.EmissionPoints.SingleAsync()).Code);
@@ -95,7 +97,18 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         Assert.DoesNotContain("password-518", JsonSerializer.Serialize(result), StringComparison.OrdinalIgnoreCase);
         using var factory = new PlatformApiFactory(database);
         using var client = factory.CreateClient();
-        var token = await LoginAsync(client, "/api/Auth/login", request.InitialAdmin.Username);
+        var companyId = result.Tenant.Company.Id;
+        var username = request.InitialAdmin.Username;
+        var auth = new { username, password = Password };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/Auth/login", auth)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/Companies")).StatusCode);
+        var platform = await LoginAsync(client, "/api/platform/auth/login", actor.Username);
+        using var activate = new HttpRequestMessage(HttpMethod.Post, $"/api/platform/tenants/{companyId}/activate")
+            { Content = JsonContent.Create(new { reason = "Synthetic initial activation" }) };
+        activate.Headers.Authorization = new AuthenticationHeaderValue("Bearer", platform);
+        await ErrorAsync(await client.SendAsync(activate), 409, "PRIVACY_FIRST_ACTIVATION_REQUIREMENTS");
+        await CompleteFirstActivationAsync(actor, companyId, username, proveCustody: true);
+        var token = await LoginAsync(client, "/api/Auth/login", username, OwnedPassword);
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/Auth/me", token)).StatusCode);
     }
 
@@ -103,8 +116,13 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
     public async Task Dev532_company_gate_allows_reads_and_excludes_provisioning_and_tenant_writes()
     {
         await using var baseline = await database.UseMigrationBaselineAsync(PostgresDatabaseFixture.PreDev532Migration);
-        var actor = await ActorAsync();
         var tenant = await TestDataBuilder.CreateTenantAsync(database, "dev532-lock", 53210, 1m);
+        await using (var setup = database.CreateDbContext())
+        {
+            setup.Roles.Add(new Role { CompanyId = tenant.CompanyId, Code = AppRoles.Admin, Name = "Synthetic admin",
+                IsActive = true, CreatedAt = DateTime.UtcNow });
+            await setup.SaveChangesAsync();
+        }
         await using var catalog = database.CreateDbContext();
         await catalog.Database.OpenConnectionAsync();
         await using var catalogTx = await catalog.Database.BeginTransactionAsync();
@@ -131,12 +149,16 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
             await tx.CommitAsync();
         }
 
-        var applying = migration.GetService<IMigrator>().MigrateAsync();
+        var applying = migration.GetService<IMigrator>().MigrateAsync(TenantAdminBatchPriceMigrationTests.MigrationId);
         Task provisioning = Task.CompletedTask, changing = Task.CompletedTask, operating = Task.CompletedTask;
         try
         {
             await AssertBlockedAsync(applying, migration, catalog);
-            provisioning = Service(provision, actor).ProvisionAsync(Request("dev532-new", 53211));
+            // Exercise the Companies INSERT taken by provisioning, without invoking newer application
+            // code against the intentionally historical EF schema.
+            provision.Companies.Add(new Company { Name = "Synthetic provisioning gate", Ruc = "9000053211001",
+                IsActive = false, CreatedAt = DateTime.UtcNow });
+            provisioning = provision.SaveChangesAsync();
             changing = AdminWriteAsync();
             operating = OperationalWriteAsync();
             await AssertBlockedAsync(provisioning, provision, migration);
@@ -153,8 +175,9 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         var grant = await provision.RolePermissions.Where(rp => rp.Permission.Code == AppPermissions.CatalogProductPricesBatch)
             .Select(rp => new { rp.Role.Code, rp.Role.AuthorizationVersion, rp.Role.CompanyId }).SingleAsync();
         Assert.Equal(AppRoles.Admin, grant.Code);
-        Assert.Equal(1, grant.AuthorizationVersion);
-        Assert.NotEqual(tenant.CompanyId, grant.CompanyId);
+        Assert.Equal(2, grant.AuthorizationVersion);
+        Assert.Equal(tenant.CompanyId, grant.CompanyId);
+        Assert.Equal(2, await provision.Companies.CountAsync());
         Assert.Contains(TenantAdminBatchPriceMigrationTests.MigrationId,
             await migration.Database.GetAppliedMigrationsAsync());
     }
@@ -229,10 +252,11 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         var service = Service(context, actor);
         var first = await service.ProvisionAsync(Request("first", 302));
         var second = await service.ProvisionAsync(Request("second", 303));
+        await CompleteFirstActivationAsync(actor, first.Tenant.Company.Id, "admin-first");
         using var factory = new PlatformApiFactory(database);
         using var client = factory.CreateClient();
         var platform = await LoginAsync(client, "/api/platform/auth/login", actor.Username);
-        var tenant = await LoginAsync(client, "/api/Auth/login", "admin-first");
+        var tenant = await LoginAsync(client, "/api/Auth/login", "admin-first", OwnedPassword);
         Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(client, HttpMethod.Get, "/api/platform/tenants", tenant)).StatusCode);
         foreach (var route in new[] { "/api/platform/fiscal-trust", "/api/platform/fiscal-trust/preflight" })
             Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(client, HttpMethod.Get, route, platform)).StatusCode);
@@ -331,9 +355,13 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         var service = Service(context, actor);
         var one = await service.ProvisionAsync(Request("directory-one", 310));
         var two = await service.ProvisionAsync(Request("directory-two", 311));
-        await service.SetActiveAsync(two.Tenant.Company.Id, false, new("Synthetic suspension"));
+        await CompleteFirstActivationAsync(actor, two.Tenant.Company.Id, "admin-directory-two");
+        await using var separate = database.CreateDbContext();
+        await Service(separate, actor).SetActiveAsync(two.Tenant.Company.Id, false, new("Synthetic suspension"));
         var filtered = await service.GetAsync(new() { Search = "directory", Status = "Suspended", PageSize = 1 });
         Assert.Equal(1, filtered.TotalItems); Assert.Equal(two.Tenant.Company.Id, Assert.Single(filtered.Items).Id);
+        var pending = await service.GetAsync(new() { Search = "directory", Status = "PendingActivation", PageSize = 1 });
+        Assert.Equal(one.Tenant.Company.Id, Assert.Single(pending.Items).Id);
         var second = await service.GetAsync(new() { Page = 2, PageSize = 1 });
         Assert.Equal(2, second.TotalItems); Assert.Single(second.Items);
         var byRuc = await service.GetAsync(new() { Search = one.Tenant.Company.Ruc, PageSize = 1000 });
@@ -351,22 +379,24 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         var request = Request("lifecycle", 313);
         var service = Service(context, actor);
         var result = await service.ProvisionAsync(request);
+        await CompleteFirstActivationAsync(actor, result.Tenant.Company.Id, request.InitialAdmin.Username);
+        context.ChangeTracker.Clear();
         using var factory = new PlatformApiFactory(database);
         using var client = factory.CreateClient();
-        var token = await LoginAsync(client, "/api/Auth/login", request.InitialAdmin.Username);
+        var token = await LoginAsync(client, "/api/Auth/login", request.InitialAdmin.Username, OwnedPassword);
         var suspended = await service.SetActiveAsync(result.Tenant.Company.Id, false, new("Synthetic reason"));
         Assert.False(suspended.Company.IsActive);
-        Assert.Equal(2, (await context.Users.AsNoTracking().SingleAsync()).SessionVersion);
+        Assert.Equal(3, (await context.Users.AsNoTracking().SingleAsync()).SessionVersion);
         await ErrorAsync(await SendAsync(client, HttpMethod.Get, "/api/Auth/me", token), 401, "SESSION_STALE");
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/Auth/login", new { username = request.InitialAdmin.Username, password = Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/Auth/login", new { username = request.InitialAdmin.Username, password = OwnedPassword })).StatusCode);
         await service.SetActiveAsync(result.Tenant.Company.Id, false, new(null));
         var activated = await service.SetActiveAsync(result.Tenant.Company.Id, true, new("Synthetic reactivation"));
         Assert.True(activated.Company.IsActive);
         await service.SetActiveAsync(result.Tenant.Company.Id, true, new(null));
         await ErrorAsync(await SendAsync(client, HttpMethod.Get, "/api/Auth/me", token), 401, "SESSION_STALE");
-        var fresh = await LoginAsync(client, "/api/Auth/login", request.InitialAdmin.Username);
+        var fresh = await LoginAsync(client, "/api/Auth/login", request.InitialAdmin.Username, OwnedPassword);
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/Auth/me", fresh)).StatusCode);
-        Assert.Equal(3, await context.PlatformTenantEvents.CountAsync());
+        Assert.Equal(4, await context.PlatformTenantEvents.CountAsync());
         Assert.True(await context.Establishments.AllAsync(e => e.IsActive));
         Assert.True(await context.EmissionPoints.AllAsync(e => e.IsActive));
         Assert.True(await context.Users.AllAsync(u => u.IsActive));
@@ -589,13 +619,38 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
     }
     private static PlatformBootstrapOptions Bootstrap() => new() { Enabled = true, Username = "platform-test", Email = "platform@test.local", Password = Password };
     private PlatformTenantService Service(PosDbContext context, PlatformContext actor) => new(context,
-        new StaticPlatformAccessor(actor), new FixedBusinessClock(), new TenantAdministrationGuard(context));
+        new StaticPlatformAccessor(actor), new FixedBusinessClock(), new TenantAdministrationGuard(context), Legal(context, actor));
+    private static PrivacyLegalService Legal(PosDbContext context, PlatformContext actor) => new(context,
+        new StaticPlatformAccessor(actor), new TenantAdministrationGuard(context), new FixedBusinessClock(), new ConfigurationBuilder().Build());
+
+    private async Task CompleteFirstActivationAsync(PlatformContext actor, int companyId, string username, bool proveCustody = false)
+    {
+        await using var db = database.CreateDbContext();
+        var legal = Legal(db, actor);
+        var user = await db.Users.AsNoTracking().SingleAsync(u => u.CompanyId == companyId && u.Username == username);
+        var release = await legal.PublishAsync(new("193-test", "Synthetic terms", "Synthetic DPA", "Synthetic policy", "LAB-193", true));
+        await legal.DesignateAsync(companyId, new(user.Id, "LAB-193-REP", false, true));
+        var rep = await db.PrivacyRepresentations.AsNoTracking().SingleAsync(x => x.CompanyId == companyId);
+        if (proveCustody)
+        {
+            await Assert.ThrowsAsync<PlatformException>(() => legal.VerifyCustodyAsync(companyId, rep.Id, new("LAB-193-CUSTODY", true)));
+            await Assert.ThrowsAsync<PlatformException>(() =>
+                legal.ConfirmAsync(new(username, Password, rep.Id, release.Id, true, true)));
+        }
+        await legal.HandoffAsync(new(username, Password, OwnedPassword));
+        await legal.VerifyCustodyAsync(companyId, rep.Id, new("LAB-193-CUSTODY", true));
+        if (proveCustody)
+            Assert.Equal(401, (await Assert.ThrowsAsync<PlatformException>(() =>
+                legal.ConfirmAsync(new(username, Password, rep.Id, release.Id, true, true)))).StatusCode);
+        await legal.ConfirmAsync(new(username, OwnedPassword, rep.Id, release.Id, true, true));
+        await Service(db, actor).SetActiveAsync(companyId, true, new("Synthetic initial activation"));
+    }
     private static TenantProvisionRequest Request(string key, int seed) => new(Guid.NewGuid(),
         new("Tenant " + key, $"9{seed:D9}001", "America/Guayaquil"), new("Matriz", "Synthetic test avenue 123"), new("Caja Principal"),
         new("admin-" + key, key + "@test.local", Password));
-    private static async Task<string> LoginAsync(HttpClient client, string url, string username)
+    private static async Task<string> LoginAsync(HttpClient client, string url, string username, string password = Password)
     {
-        var response = await client.PostAsJsonAsync(url, new { username, password = Password });
+        var response = await client.PostAsJsonAsync(url, new { username, password });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("token").GetString()!;

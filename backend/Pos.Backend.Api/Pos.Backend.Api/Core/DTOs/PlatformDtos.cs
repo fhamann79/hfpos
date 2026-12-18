@@ -23,6 +23,7 @@ public sealed class PlatformTenantDto
     public string Ruc { get; set; } = "";
     public string TimeZoneId { get; set; } = "";
     public bool IsActive { get; set; }
+    public bool FirstActivationPending { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 public sealed record PlatformTenantEventDto(int Id, string EventType, string PlatformUsername,
