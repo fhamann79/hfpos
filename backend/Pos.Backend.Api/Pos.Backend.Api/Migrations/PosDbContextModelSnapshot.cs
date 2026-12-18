@@ -2199,7 +2199,7 @@ namespace Pos.Backend.Api.Migrations
 
                     b.ToTable("PlatformTenantEvents", t =>
                         {
-                            t.HasCheckConstraint("CK_PlatformTenantEvents_Type", "(\"EventType\" = 'Provisioned' AND \"RequestId\" IS NOT NULL AND \"InitialAdminUserId\" IS NOT NULL AND \"ProvisioningSnapshot\" IS NOT NULL) OR (\"EventType\" IN ('Suspended', 'Reactivated') AND \"RequestId\" IS NULL AND \"InitialAdminUserId\" IS NULL AND \"ProvisioningSnapshot\" IS NULL AND \"Reason\" IS NOT NULL AND length(trim(\"Reason\")) > 0)");
+                            t.HasCheckConstraint("CK_PlatformTenantEvents_Type", "(\"EventType\" = 'Provisioned' AND \"RequestId\" IS NOT NULL AND \"InitialAdminUserId\" IS NOT NULL AND \"ProvisioningSnapshot\" IS NOT NULL) OR (\"EventType\" IN ('Suspended', 'Reactivated', 'Activated', 'InitialAdminCredentialReissued') AND \"RequestId\" IS NULL AND \"InitialAdminUserId\" IS NULL AND \"ProvisioningSnapshot\" IS NULL AND \"Reason\" IS NOT NULL AND length(trim(\"Reason\")) > 0)");
                         });
                 });
 
@@ -2266,6 +2266,16 @@ namespace Pos.Backend.Api.Migrations
                     b.HasKey("CompanyId");
 
                     b.ToTable("PosFavoriteLists");
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyContractualIdentity", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("PrivacyContractualIdentities", (string)null);
                 });
 
             modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyLegalEvidence", b =>
@@ -2460,6 +2470,10 @@ namespace Pos.Backend.Api.Migrations
                     b.Property<int?>("CustodyVerifiedByPlatformUserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("DpaExemptionReference")
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
                     b.Property<DateTime?>("HandoffAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2492,6 +2506,9 @@ namespace Pos.Backend.Api.Migrations
                     b.Property<int>("VerifiedByPlatformUserId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("VerifyDeliveryAtActivation")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId")
@@ -2519,6 +2536,12 @@ namespace Pos.Backend.Api.Migrations
                     b.Property<bool>("FirstActivationPending")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("InitialAdminId")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("InitialAdminPasswordVersion")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("PublicNoticeId")
                         .HasColumnType("uuid");
 
@@ -2526,6 +2549,8 @@ namespace Pos.Backend.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("CompanyId");
+
+                    b.HasIndex("InitialAdminId");
 
                     b.HasIndex("PublicNoticeId")
                         .IsUnique();
@@ -4641,6 +4666,15 @@ namespace Pos.Backend.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyContractualIdentity", b =>
+                {
+                    b.HasOne("Pos.Backend.Api.Core.Entities.User", null)
+                        .WithOne("ContractualIdentity")
+                        .HasForeignKey("Pos.Backend.Api.Core.Entities.PrivacyContractualIdentity", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyLegalEvidence", b =>
                 {
                     b.HasOne("Pos.Backend.Api.Core.Entities.Company", null)
@@ -4734,12 +4768,6 @@ namespace Pos.Backend.Api.Migrations
                         .HasForeignKey("RevokedByPlatformUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Pos.Backend.Api.Core.Entities.PrivacyRepresentation", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId", "UserId", "ReissuedFromId")
-                        .HasPrincipalKey("CompanyId", "UserId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("Pos.Backend.Api.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -4751,6 +4779,12 @@ namespace Pos.Backend.Api.Migrations
                         .HasForeignKey("VerifiedByPlatformUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.PrivacyRepresentation", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "UserId", "ReissuedFromId")
+                        .HasPrincipalKey("CompanyId", "UserId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Pos.Backend.Api.Core.Entities.PrivacyTenant", b =>
@@ -4760,6 +4794,11 @@ namespace Pos.Backend.Api.Migrations
                         .HasForeignKey("Pos.Backend.Api.Core.Entities.PrivacyTenant", "CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Pos.Backend.Api.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("InitialAdminId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Pos.Backend.Api.Core.Entities.Product", b =>
@@ -5276,6 +5315,11 @@ namespace Pos.Backend.Api.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("SriSubmissionAttempts");
+                });
+
+            modelBuilder.Entity("Pos.Backend.Api.Core.Entities.User", b =>
+                {
+                    b.Navigation("ContractualIdentity");
                 });
 #pragma warning restore 612, 618
         }

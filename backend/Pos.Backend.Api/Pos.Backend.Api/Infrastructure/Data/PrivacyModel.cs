@@ -7,6 +7,14 @@ internal static class PrivacyModel
 {
     public static void Configure(ModelBuilder model)
     {
+        model.Entity<PrivacyContractualIdentity>(e =>
+        {
+            e.ToTable("PrivacyContractualIdentities");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
+            e.HasOne<User>().WithOne(x => x.ContractualIdentity).HasForeignKey<PrivacyContractualIdentity>(x => x.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         model.Entity<PrivacyLegalRelease>(e =>
         {
             e.Property(x => x.Version).HasMaxLength(40).IsRequired();
@@ -20,12 +28,14 @@ internal static class PrivacyModel
             e.Property(x => x.CompanyId).ValueGeneratedNever();
             e.HasIndex(x => x.PublicNoticeId).IsUnique();
             e.HasOne<Company>().WithOne().HasForeignKey<PrivacyTenant>(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.InitialAdminId).OnDelete(DeleteBehavior.Restrict);
         });
         model.Entity<PrivacyRepresentation>(e =>
         {
             e.HasAlternateKey(x => new { x.CompanyId, x.UserId, x.Id });
             e.Property(x => x.Reference).HasMaxLength(240).IsRequired();
             e.Property(x => x.CustodyReference).HasMaxLength(240);
+            e.Property(x => x.DpaExemptionReference).HasMaxLength(240);
             e.HasIndex(x => x.CompanyId).IsUnique().HasFilter("\"RevokedAt\" IS NULL");
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);

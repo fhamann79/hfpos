@@ -34,9 +34,8 @@ public class RolesController : ControllerBase
     public async Task<ActionResult<IEnumerable<RoleListDto>>> Get()
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
-        var roles = await _context.Roles
+        var roles = await OperationalRoles.ForCompany(_context, tenant.CompanyId)
             .AsNoTracking()
-            .Where(r => r.CompanyId == tenant.CompanyId)
             .OrderBy(r => r.Name)
             .Select(r => new RoleListDto
             {
@@ -56,9 +55,9 @@ public class RolesController : ControllerBase
     public async Task<ActionResult<RoleDetailDto>> GetById(int id)
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
-        var role = await _context.Roles
+        var role = await OperationalRoles.ForCompany(_context, tenant.CompanyId)
             .AsNoTracking()
-            .Where(r => r.Id == id && r.CompanyId == tenant.CompanyId)
+            .Where(r => r.Id == id)
             .Select(r => new RoleDetailDto
             {
                 Id = r.Id,
@@ -97,7 +96,7 @@ public class RolesController : ControllerBase
         var normalizedName = dto.Name.Trim();
 
         var duplicateCode = await _context.Roles.AnyAsync(r => r.CompanyId == tenant.CompanyId && r.Code == normalizedCode);
-        if (duplicateCode)
+        if (duplicateCode || normalizedCode == AppRoles.Contractual)
         {
             return Conflict(new ApiErrorResponse { Error = "ROLE_CODE_ALREADY_EXISTS" });
         }
@@ -133,7 +132,7 @@ public class RolesController : ControllerBase
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
         await using var tx = await _administrationGuard.BeginChangeAsync(tenant.CompanyId);
-        var role = await _context.Roles.FirstOrDefaultAsync(r => r.Id == id && r.CompanyId == tenant.CompanyId);
+        var role = await OperationalRoles.ForCompany(_context, tenant.CompanyId).FirstOrDefaultAsync(r => r.Id == id);
         if (role is null)
         {
             return NotFound(new ApiErrorResponse { Error = "ROLE_NOT_FOUND" });
@@ -168,7 +167,7 @@ public class RolesController : ControllerBase
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
         await using var tx = await _administrationGuard.BeginChangeAsync(tenant.CompanyId);
-        var role = await _context.Roles.FirstOrDefaultAsync(r => r.Id == id && r.CompanyId == tenant.CompanyId);
+        var role = await OperationalRoles.ForCompany(_context, tenant.CompanyId).FirstOrDefaultAsync(r => r.Id == id);
         if (role is null)
         {
             return NotFound(new ApiErrorResponse { Error = "ROLE_NOT_FOUND" });

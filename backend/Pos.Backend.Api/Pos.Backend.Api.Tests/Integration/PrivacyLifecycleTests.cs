@@ -27,6 +27,37 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
+    public async Task Separate_initial_admin_reissue_is_audited_and_does_not_change_the_representative()
+    {
+        const string replacement = "synthetic-admin-reissue-only-193";
+        await using var db = database.CreateDbContext();
+        var platform = await PlatformAsync(db);
+        var legal = Legal(db, platform);
+        var tenant = new PlatformTenantService(db, platform, Clock, new TenantAdministrationGuard(db), legal);
+        var created = await tenant.ProvisionAsync(new(Guid.NewGuid(),
+            new("Synthetic privacy", "9000000193001", "America/Guayaquil"), new("Matriz", "Synthetic avenue 193"),
+            new("Caja"), new("admin-193", "admin-193@test.local", Initial),
+            new(false, new("rep-193", "rep-193@test.local", PrivateSecond), "Synthetic authority", true)));
+        var company = created.Tenant.Company.Id;
+        var before = (await legal.StatusAsync(company, null)).Representation;
+        await legal.HandoffAsync(new("admin-193", Initial, Private, Private));
+        Assert.True((await legal.StatusAsync(company, null)).InitialAdminPasswordReady);
+        Assert.Equal("PRIVACY_SEPARATE_IDENTITY_REQUIRED", (await Assert.ThrowsAsync<PlatformException>(() =>
+            legal.ReissueInitialAdminAsync(company, new(PrivateSecond, "Synthetic administrator identity", true)))).Message);
+        await legal.ReissueInitialAdminAsync(company, new(replacement, "Synthetic administrator identity", true));
+        var after = await legal.StatusAsync(company, null);
+        Assert.Equal(before, after.Representation);
+        Assert.False(after.InitialAdminPasswordReady);
+        Assert.Equal(401, (await Assert.ThrowsAsync<PlatformException>(() =>
+            legal.HandoffAsync(new("admin-193", Private, Initial, Initial)))).StatusCode);
+        await legal.HandoffAsync(new("admin-193", replacement, Private, Private));
+        Assert.True((await legal.StatusAsync(company, null)).InitialAdminPasswordReady);
+        var audit = Assert.Single(await db.PlatformTenantEvents
+            .Where(e => e.CompanyId == company && e.EventType == PlatformTenantEventType.InitialAdminCredentialReissued).ToListAsync());
+        Assert.Equal("Synthetic administrator identity", audit.Reason);
+    }
+
+    [Fact]
     public async Task First_activation_requires_current_legal_release_and_custody_preserves_prior_evidence()
     {
         await using var db = database.CreateDbContext();

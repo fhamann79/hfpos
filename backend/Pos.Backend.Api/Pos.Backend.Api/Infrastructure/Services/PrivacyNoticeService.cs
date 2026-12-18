@@ -152,11 +152,14 @@ public sealed class PrivacyNoticeService(PosDbContext db, IOperationalContextAcc
             ?? throw Error("PRIVACY_DOCUMENT_NOT_FOUND", 404);
         var canAudit = await Permissions(actor).AnyAsync(p => p.Code == AppPermissions.PrivacyEvidenceRead);
         var visible = db.PrivacyLegalEvidence.Where(x => x.CompanyId == actor.CompanyId && x.ReleaseId == id
-            && (x.UserId == actor.UserId || canAudit));
+            && (x.UserId == actor.UserId || canAudit)
+            && (x.RepresentationId == null || db.PrivacyRepresentations.Any(r =>
+                r.CompanyId == x.CompanyId && r.Id == x.RepresentationId && r.CustodyVerifiedAt != null)));
         var signed = await visible.AnyAsync(x => x.Kind == Terms);
         if (!signed && !await visible.AnyAsync(x => x.Kind == Policy) && (await CurrentAsync(db))?.Id != id)
             throw Error("PRIVACY_DOCUMENT_NOT_FOUND", 404);
-        return signed ? Document(release) : PolicyOnly(release);
+        return signed ? Document(release) with { ProcessingAgreement = await visible.AnyAsync(x => x.Kind == Dpa)
+            ? release.ProcessingAgreement : "" } : PolicyOnly(release);
     }
 
     public async Task<PrivacyPublicPolicy> PublicPolicyAsync()
@@ -213,6 +216,8 @@ public sealed class PrivacyNoticeService(PosDbContext db, IOperationalContextAcc
                     where evidence.CompanyId == actor.CompanyId && user.CompanyId == actor.CompanyId
                         && (!own || evidence.UserId == actor.UserId)
                         && (evidence.Kind == Terms || evidence.Kind == Dpa || evidence.Kind == Policy)
+                        && (evidence.RepresentationId == null || db.PrivacyRepresentations.Any(r => r.CompanyId == evidence.CompanyId
+                            && r.Id == evidence.RepresentationId && r.CustodyVerifiedAt != null))
                     select new { Key = evidence.Id, evidence.Kind, DocumentId = release.Id, release.Version,
                         user.Username, evidence.RecordedAt };
         var notices = from receipt in db.PrivacyNoticeReceipts

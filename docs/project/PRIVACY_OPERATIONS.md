@@ -22,44 +22,71 @@ producción. Los [textos de trabajo](PRIVACY_LEGAL_DRAFTS.md) no son publicables
   procedimientos antes de autorizar la primera publicación real. No cargar
   ejemplos, plantillas sin completar o expedientes personales en GitHub.
 
-## Primera matrícula
+## Primera matrícula: tres etapas
 
-1. Antes de recoger datos, compartir la política aplicable por un canal
-   apropiado. Plataforma publica el conjunto de textos previamente aprobado,
-   con versión y referencia jurídica. La política publicada puede consultarse
-   desde el login; ni términos ni acuerdo se exponen en su endpoint público.
-2. Usar Empresa en Plataforma para provisionar. Estado **Activación pendiente**:
-   es distinto de Suspensión. El login operativo no emite token. Designar a
-   la persona activa verificada usando una referencia opaca al expediente
-   restringido; ser ADMIN por sí mismo no atribuye representación.
-3. Coordinar entrega por canal seguro. En **Matriculación contractual**, el
-   representante usa la contraseña inicial para establecer su contraseña propia;
-   no comparte la nueva contraseña. No se emite token, cookie de sesión ni
-   acceso operativo. Plataforma verifica la entrega fuera de banda por un
-   canal previamente acreditado y registra solo la referencia, sin guardar
-   secretos, copias de identidad ni el soporte en HF One. Conocer la contraseña
-   provisional o cambiarla sin esa verificación no permite aceptar documentos.
-   El control presume un operador autorizado que realiza la verificación; no
-   sustituye la comprobación de identidad ni es una firma cualificada.
-4. Si se pierde la contraseña antes de la primera activación, Plataforma
-   verifica nuevamente identidad y facultad por el canal acreditado y
-   registra una referencia restringida al reemitir una provisional nueva.
-   Entregarla por canal seguro, sin registrarla en el expediente. Se revoca
-   la credencial y la revisión de representación anterior; sus documentos y
-   constancias permanecen en el historial, pero no habilitan la primera
-   activación. Repetir entrega, custodia verificada y confirmaciones con la
-   revisión nueva. En empresas ya activadas se usa la recuperación habitual.
-5. El representante reautentica y revisa los textos exactos. Registra por
-   separado **aceptación contractual** (términos y encargo) y **recepción de
-   política** (no consentimiento). Confirmación con versión y representación
-   revisadas. Se conserva actor, empresa, fecha UTC y versión. Si cambia la
-   versión o la custodia antes de activar, se debe revisar la vigente. Una
-   nueva entrega conserva íntegra la revisión anterior y sus firmas; una
-   revocación no reescribe la evidencia histórica.
-6. Plataforma usa la activación existente. El servidor revalida sesión,
-   representación, custodia y evidencias bajo el mismo bloqueo de empresa
-   que controla el cambio de estado. Suspender/reactivar un comercio ya
-   operativo no activa este requisito de primera matrícula.
+Antes de recoger datos, compartir la política aplicable por un canal apropiado.
+En **Plataforma → Documentos de privacidad**, publicar únicamente los textos
+reales aprobados, con versión y referencia jurídica. Se publica sin despliegue:
+la versión queda vigente inmediatamente. Plataforma puede abrir y descargar
+versiones anteriores; el enlace público del login solo expone la política.
+En el laboratorio aislado se usan textos sintéticos; no se siembran ni
+se trasladan a entornos reales.
+
+1. **Plataforma: matricular.** En **Empresas → Matricular empresa**, responder si
+   el administrador inicial está facultado. Si sí, reutilizar sus datos. Si no,
+   registrar una cuenta distinta y exclusivamente contractual. Verificar
+   identidad y facultad y registrar una referencia al expediente restringido
+   en la misma transacción de alta. **Activación pendiente** no es suspensión.
+   Elegir acuerdo de tratamiento no aplicable solo con una referencia de
+   revisión; se aceptan los términos, sin inventar constancia de encargo.
+   El resultado idempotente no reemite secretos ni modifica credenciales:
+   el registro de aprovisionamiento guarda los datos de alta, no contraseñas
+   ni hashes.
+2. **Representante: establecer contraseña y revisar.** Entregar cada
+   contraseña provisional por un canal previamente verificado, a su
+   destinatario, sin almacenarla en el expediente. En **Completar
+   matriculación contractual**, la persona elige y confirma su contraseña
+   nueva. Si las cuentas son distintas, el administrador también cambia la
+   suya, pero no tiene acceso a los documentos contractuales. El representante
+   revisa empresa, RUC, versión, vigencia y documentos completos descargables.
+   La **aceptación contractual** y la **recepción de política** son acciones
+   distintas; la segunda no es consentimiento. El servidor registra actor,
+   hora UTC, representación y versión. La matrícula no emite token ni
+   sesión comercial. Las confirmaciones de la primera matrícula quedan
+   pendientes de acreditar hasta verificar la entrega.
+3. **Plataforma: verificar y activar.** En **Matrícula y privacidad**, confirmar
+   directamente que la persona verificada estableció su propia contraseña y
+   registrar solo la referencia de la comprobación. El servidor exige
+   representación vigente, versión vigente, constancias, entrega verificada
+   y contraseña propia del administrador antes de activar, bajo el mismo
+   bloqueo de empresa. Un usuario exclusivamente contractual no puede
+   iniciar sesión comercial, solicitar recuperación operativa ni recibir
+   permisos por administración de usuarios, aun tras activar o revocar la
+   facultad. Se conserva la historia; una reactivación no fuerza regularización.
+
+Ante un problema de entrega, verificar nuevamente identidad y facultad antes
+de reemitir acceso del representante: se sustituye la clave provisional y
+la revisión de representación, sin borrar evidencia previa. La cuenta
+exclusivamente contractual usa esa vía también después de activar; una
+cuenta comercial en una empresa ya activa usa su recuperación habitual.
+Si el administrador es una persona distinta, su reemisión es independiente,
+queda auditada y vuelve a exigir que establezca su contraseña antes de activar.
+Al cambiar representante se conserva la evidencia histórica y el nuevo
+representante debe acreditar su entrega antes de confirmar en un comercio
+operativo. El proceso no sustituye la verificación de identidad ni es una
+firma cualificada.
+
+**Incidente observado en el laboratorio anterior (UTC).** A las 22:09:30 y
+22:10:00, el establecimiento de contraseña devolvió `401`; después de la
+reemisión (22:11:56), devolvió `204` (22:12:34). La revisión volvió a
+devolver `401` dos veces. Tras la segunda reemisión (22:20:59), el nuevo
+cambio devolvió `204` (22:21:30). La revisión devolvió `409` antes de
+verificar la entrega y `200` tras la verificación de las 22:22:10; la
+confirmación devolvió `204`. El `401` es deliberadamente opaco: puede
+indicar credencial no válida o falta de elegibilidad, no distingue un hash
+incorrecto de una representación no vigente. La causa histórica exacta no
+se puede inferir de esos registros, que correctamente no contienen secretos.
+El `409` correspondió al bloqueo previsto del flujo anterior.
 
 ## Avisos del comercio, usuarios y compradores
 
@@ -112,7 +139,8 @@ barrera en una sesión operativa.
 
 ## Impacto operativo y barreras
 
-- El delta requiere backend, web y una única migración EF aditiva. Las tablas
+- El delta requiere backend, web y dos migraciones EF aditivas aplicadas en
+  una única ejecución: `AddTenantPrivacy` y `RefinePrivacyEnrollment`. Las tablas
   nuevas no inventan firmas, constancias ni estado previo. Los roles ADMIN
   reciben los dos permisos de privacidad. Solo cuando cambia su autorización
   se incrementa su versión de rol: **esas sesiones ADMIN deberán iniciar
@@ -131,13 +159,22 @@ barrera en una sesión operativa.
 
 ## Única validación humana pre-merge (sintética)
 
-Con Plataforma, dos comercios y dos usuarios de laboratorio: matricular un
-comercio nuevo, comprobar que no opera, designar sin usar ADMIN como facultad,
-realizar entrega y verificar custodia. Confirmar documentos por separado,
-activar y comprobar acceso. En un comercio ya operativo, abrir la campana,
-marcar como leída una acción y comprobar que sigue pendiente. Preparar un
-borrador, elegir finalidades y bases de forma explícita, publicar, consultar
-versión histórica y enlace público, y confirmar el aviso con un usuario sin
-permisos de publicación. Verificar que la segunda empresa no ve esas pruebas y
-que la regularización no interrumpe la operación. Revisión del cambio y
-pruebas PostgreSQL/CI completan la evidencia, no sustituyen esta aceptación.
+1. En Firefox y Chromium, abrir Privacidad y pulsar **Editar borrador**.
+   Editar ambas audiencias, previsualizar, guardar y publicar. Comprobar que
+   no se bloquea y que historial y enlace público muestran la versión exacta.
+   Marcar un aviso de la campana como leído (bandeja opaca) y verificar que
+   sigue pendiente hasta la constancia individual.
+2. Desde los enlaces del login, recorrer las tres etapas para dos altas
+   ficticias: administrador representante y representante distinto. Usar
+   las contraseñas de la provisión, sin reemitirlas. Completar versión,
+   descarga, aceptación y recepción; verificar la entrega antes de activar.
+   En el segundo caso, comprobar el bloqueo hasta que el administrador
+   cambie su contraseña. Tras activar, el representante distinto solo
+   accede a la matrícula y no al login operativo.
+3. Verificar en Plataforma el historial documental, la opción de cambio y
+   revocación del representante y el mensaje de primera activación.
+   Comprobar que usuarios existentes pueden operar sin regularizar y que
+   solo el comercio correcto ve su borrador, historial y constancias.
+
+Pruebas PostgreSQL, revisión independiente y CI del HEAD completan la
+evidencia, no sustituyen esta aceptación.

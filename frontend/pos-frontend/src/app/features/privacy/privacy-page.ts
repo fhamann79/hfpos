@@ -39,6 +39,7 @@ export class PrivacyPage implements OnInit {
   private readonly destroy = inject(DestroyRef);
   readonly self = signal<PrivacySelf | null>(null);
   readonly draft = signal<PrivacyDraft | null>(null);
+  readonly selection = signal<{ users: string[]; buyers: string[] }>({ users: [], buyers: [] });
   readonly preview = signal<PrivacyPreview | null>(null);
   readonly visibleNotice = signal<NoticeVersion | null>(null);
   readonly visibleLegal = signal<LegalDocument | null>(null);
@@ -73,17 +74,22 @@ export class PrivacyPage implements OnInit {
     });
   }
   loadDraft() {
-    this.run(this.api.draft(), result => this.draft.set(result));
+    this.run(this.api.draft(), result => this.setDraft(result));
     this.api.link().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: value => this.setLink(value.publicId), error: (error: unknown) => this.error.set(privacyError(error)),
     });
     this.clearPreview();
   }
   clearPreview() { this.preview.set(null); this.publishedConfirmed = false; }
-  chosen(fields: PrivacyFields, audience: 'users' | 'buyers') {
-    return fields.purposes.filter(row => row.audience === audience).map(row => row.purpose);
+  private setDraft(draft: PrivacyDraft) {
+    this.selection.set({
+      users: draft.fields.purposes.filter(row => row.audience === 'users').map(row => row.purpose),
+      buyers: draft.fields.purposes.filter(row => row.audience === 'buyers').map(row => row.purpose),
+    });
+    this.draft.set(draft);
   }
   choose(fields: PrivacyFields, audience: 'users' | 'buyers', ids: string[]) {
+    this.selection.update(selection => ({ ...selection, [audience]: ids }));
     fields.purposes = [...fields.purposes.filter(row => row.audience !== audience), ...ids.map(purpose =>
       fields.purposes.find(row => row.audience === audience && row.purpose === purpose)
       ?? { audience, purpose, basis: '', retention: '' })];
@@ -92,7 +98,7 @@ export class PrivacyPage implements OnInit {
   suggest(purpose: string) { return this.purposes.find(item => item.id === purpose)?.hint ?? ''; }
   purposeLabel(purpose: string) { return this.purposes.find(item => item.id === purpose)?.label ?? purpose; }
   save(input: PrivacyDraft) {
-    this.run(this.api.save(input), result => { this.draft.set(result); this.notice.set('Borrador guardado.'); });
+    this.run(this.api.save(input), result => { this.setDraft(result); this.notice.set('Borrador guardado.'); });
   }
   review(input: PrivacyDraft) {
     this.run(this.api.preview(input.fields), result => { this.preview.set(result); this.publishedConfirmed = false; });
@@ -101,7 +107,7 @@ export class PrivacyPage implements OnInit {
     const copy = structuredClone(input);
     const confirmed = this.publishedConfirmed;
     this.run(this.api.save(copy).pipe(switchMap(saved => {
-      this.draft.set(saved);
+      this.setDraft(saved);
       return this.api.publish(saved.revision!, preview.hash, confirmed);
     })), result => {
       this.clearPreview();

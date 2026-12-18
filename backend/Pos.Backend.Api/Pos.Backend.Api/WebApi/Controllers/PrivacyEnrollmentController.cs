@@ -42,6 +42,12 @@ public sealed class PrivacyEnrollmentController(PrivacyLegalService legal) : Con
 [Route("api/platform")]
 public sealed class PlatformPrivacyController(PrivacyLegalService legal) : ControllerBase
 {
+    [HttpGet("privacy/legal-releases")]
+    public Task<IReadOnlyList<PrivacyLegalVersion>> History(int before = 0) => legal.LegalHistoryAsync(before);
+
+    [HttpGet("privacy/legal-releases/{id:int}")]
+    public Task<PrivacyLegalDocument> GetPublished(int id) => legal.GetPublishedAsync(id);
+
     [HttpPost("privacy/legal-releases")]
     [RequestSizeLimit(768_000)]
     public Task<PrivacyLegalDocument> Publish(PrivacyLegalInput request) => legal.PublishAsync(request);
@@ -82,6 +88,14 @@ public sealed class PlatformPrivacyController(PrivacyLegalService legal) : Contr
     public async Task<IActionResult> Communicate(int companyId)
     {
         await legal.CommunicateRegularizationAsync(companyId);
+        return NoContent();
+    }
+
+    [HttpPost("tenants/{companyId:int}/privacy/initial-admin/reissue")]
+    [RequestSizeLimit(8192)]
+    public async Task<IActionResult> ReissueInitialAdmin(int companyId, PrivacyProvisionalReissue request)
+    {
+        await legal.ReissueInitialAdminAsync(companyId, request);
         return NoContent();
     }
 }

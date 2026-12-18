@@ -89,8 +89,7 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
     {
         var actor = await accessor.GetRequiredContextAsync();
         request = Normalize(request);
-        var snapshot = JsonSerializer.Serialize(request with
-        { RequestId = Guid.Empty, InitialAdmin = request.InitialAdmin with { Password = "" } });
+        var snapshot = ProvisioningSnapshot(request);
         try
         {
             await using var transaction = await database.Database.BeginTransactionAsync();
@@ -111,7 +110,8 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
             database.Establishments.Add(establishment);
             database.EmissionPoints.Add(point);
             await database.SaveChangesAsync();
-            database.PrivacyTenants.Add(new PrivacyTenant { CompanyId = company.Id, FirstActivationPending = true });
+            var enrollment = new PrivacyTenant { CompanyId = company.Id, FirstActivationPending = true };
+            database.PrivacyTenants.Add(enrollment);
             // Only insert missing global catalog entries; never mutate existing/global permissions.
             foreach (var permission in TenantDefaults.Permissions)
                 await database.Database.ExecuteSqlInterpolatedAsync($@"INSERT INTO ""Permissions""
@@ -130,6 +130,12 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
                 Email = request.InitialAdmin.Email, IsActive = true, CreatedAt = now };
             admin.PasswordHash = new PasswordHasher<User>().HashPassword(admin, request.InitialAdmin.Password);
             database.Users.Add(admin);
+            if (request.Representative is { } representative)
+            {
+                await database.SaveChangesAsync();
+                enrollment.InitialAdminId = admin.Id;
+                await privacy.DesignateAtProvisionAsync(company, admin, representative, actor.UserId);
+            }
             database.CompanySriSettings.Add(new CompanySriSettings { CompanyId = company.Id, Environment = 1,
                 EmissionType = 1, IsEnabled = false, CertificateConfigured = false, CreatedAt = now });
             database.PlatformTenantEvents.Add(new PlatformTenantEvent { CompanyId = company.Id, PlatformUserId = actor.UserId,
@@ -168,7 +174,7 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
             {
                 var reason = request.Reason?.Trim();
                 if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500) throw new PlatformException("TENANT_REASON_REQUIRED");
-                if (active) await privacy.EnsureFirstActivationAsync(id);
+                var firstActivation = active && await privacy.EnsureFirstActivationAsync(id);
                 company.IsActive = active;
                 if (!active)
                 {
@@ -194,7 +200,8 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
                     }
                 }
                 database.PlatformTenantEvents.Add(new PlatformTenantEvent { CompanyId = id, PlatformUserId = actor.UserId,
-                    EventType = active ? PlatformTenantEventType.Reactivated : PlatformTenantEventType.Suspended,
+                    EventType = firstActivation ? PlatformTenantEventType.Activated :
+                        active ? PlatformTenantEventType.Reactivated : PlatformTenantEventType.Suspended,
                     Reason = reason, CreatedAt = clock.UtcNow });
                 await database.SaveChangesAsync();
             }
@@ -217,12 +224,23 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
         if (prior is null) return null;
         // Deserialize old snapshots so missing code fields retain their historical 001 defaults.
         var stored = JsonSerializer.Deserialize<TenantProvisionRequest>(prior.ProvisioningSnapshot!);
-        var canonicalStored = stored is null ? null : JsonSerializer.Serialize(stored);
+        var canonicalStored = stored is null ? null : ProvisioningSnapshot(stored);
         if (prior.PlatformUserId != actor.UserId || canonicalStored != snapshot
-            || new PasswordHasher<User>().VerifyHashedPassword(new User(), prior.PasswordHash, request.InitialAdmin.Password)
-                == PasswordVerificationResult.Failed)
+            || (stored?.Representative is null && new PasswordHasher<User>().VerifyHashedPassword(new User(), prior.PasswordHash, request.InitialAdmin.Password)
+                == PasswordVerificationResult.Failed))
             throw new PlatformException("TENANT_PROVISIONING_REQUEST_CONFLICT", 409);
         return new(await GetByIdAsync(prior.CompanyId), true);
+    }
+
+    private static string ProvisioningSnapshot(TenantProvisionRequest request)
+    {
+        static PlatformAdminInput Identity(PlatformAdminInput account) => new(account.Username, account.Email, "");
+        var representative = request.Representative is { } rep
+            ? new PlatformRepresentativeInput(rep.UsesInitialAdmin, rep.Account is null ? null : Identity(rep.Account),
+                rep.Reference, rep.Verified, rep.OwnOperation, rep.DpaExemptionReference)
+            : null;
+        return JsonSerializer.Serialize(new TenantProvisionRequest(Guid.Empty, request.Company, request.InitialEstablishment,
+            request.InitialEmissionPoint, Identity(request.InitialAdmin), representative));
     }
 
     private TenantProvisionRequest Normalize(TenantProvisionRequest request)
@@ -250,8 +268,28 @@ public sealed class PlatformTenantService(PosDbContext database, IPlatformContex
         var pointCode = Required(request.InitialEmissionPoint.Code, 3);
         if (!OperationalIdentityProtection.ValidCode(establishmentCode) || !OperationalIdentityProtection.ValidCode(pointCode))
             throw new PlatformException("TENANT_PROVISIONING_INVALID");
+        var representative = request.Representative;
+        if (representative is not null)
+        {
+            if (representative.UsesInitialAdmin == (representative.Account is not null))
+                throw new PlatformException("PRIVACY_REPRESENTATIVE_NOT_ELIGIBLE");
+            if (representative.Account is { } separate)
+            {
+                var account = PrivacyLegalService.NormalizeContractualAccount(separate);
+                if (account.Username == username || string.Equals(account.Email, email, StringComparison.OrdinalIgnoreCase)
+                    || account.Password == request.InitialAdmin.Password)
+                    throw new PlatformException("PRIVACY_SEPARATE_IDENTITY_REQUIRED");
+                representative = representative with { Account = account };
+            }
+            representative = representative with
+            {
+                Reference = Required(representative.Reference, 240),
+                DpaExemptionReference = string.IsNullOrWhiteSpace(representative.DpaExemptionReference) ? null :
+                    Required(representative.DpaExemptionReference, 240)
+            };
+        }
         return request with { Company = new(name, ruc, zone), InitialEstablishment = new(Required(request.InitialEstablishment.Name, 150), address, establishmentCode),
             InitialEmissionPoint = new(Required(request.InitialEmissionPoint.Name, 150), pointCode),
-            InitialAdmin = new(username, email, request.InitialAdmin.Password) };
+            InitialAdmin = new(username, email, request.InitialAdmin.Password), Representative = representative };
     }
 }

@@ -10,6 +10,7 @@ describe('limited privacy enrollment', () => {
   const review: EnrollmentReview = {
     representationId: 7, ownOperation: false, firstActivationPending: true,
     contractRecorded: false, policyReceived: false,
+    companyName: 'Synthetic shop', companyRuc: '9000000193001', dpaRequired: true,
     document: { id: 10, version: 'synthetic-v1', terms: 'Terms', processingAgreement: 'Agreement',
       policy: 'Policy', publishedAt: '2026-12-18T00:00:00Z' },
   };
@@ -23,12 +24,17 @@ describe('limited privacy enrollment', () => {
   });
 
   it('clears both initial and new passwords after the restricted custody call', () => {
-    component.switchMode();
+    expect(component.handoff).toBe(true);
     component.username = 'synthetic-193';
     component.password = 'synthetic-provisional';
     component.newPassword = 'synthetic-secret-chosen-by-representative';
+    component.newPasswordConfirmation = 'does-not-match';
     component.submit();
-    expect(api.handoff).toHaveBeenCalledWith('synthetic-193', 'synthetic-provisional', 'synthetic-secret-chosen-by-representative');
+    expect(api.handoff).not.toHaveBeenCalled();
+    component.newPasswordConfirmation = component.newPassword;
+    component.submit();
+    expect(api.handoff).toHaveBeenCalledWith('synthetic-193', 'synthetic-provisional',
+      'synthetic-secret-chosen-by-representative', 'synthetic-secret-chosen-by-representative');
     expect(component.password).toBe('');
     expect(component.newPassword).toBe('');
     expect(component.review()).toBeNull();
@@ -36,6 +42,7 @@ describe('limited privacy enrollment', () => {
   });
 
   it('binds confirmation to the reviewed actor and never treats policy receipt as contract acceptance', () => {
+    component.switchMode();
     component.username = 'synthetic-193';
     component.password = 'synthetic-owned-password';
     component.submit();
@@ -53,6 +60,7 @@ describe('limited privacy enrollment', () => {
   });
 
   it('does not show a confirmation or retain a password when custody is required', () => {
+    component.switchMode();
     api.review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: {
       error: 'PRIVACY_CUSTODY_VERIFICATION_REQUIRED',
     } })));
@@ -61,6 +69,6 @@ describe('limited privacy enrollment', () => {
     component.submit();
     expect(component.password).toBe('');
     expect(component.review()).toBeNull();
-    expect(component.error()).toContain('custodia');
+    expect(component.error()).toContain('confirmar la entrega');
   });
 });

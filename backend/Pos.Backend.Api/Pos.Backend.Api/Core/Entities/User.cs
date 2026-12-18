@@ -16,6 +16,7 @@ public class User
     public string PasswordHash { get; set; }
 
     public bool IsActive { get; set; }
+    public PrivacyContractualIdentity? ContractualIdentity { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -7,45 +8,68 @@ import { InputTextModule } from 'primeng/inputtext';
 import { finalize, Observable } from 'rxjs';
 import { EnrollmentReview, PrivacyApi } from './privacy-api';
 import { privacyError } from './privacy-errors';
+import { downloadLegal, legalSections } from './legal-documents';
 
 @Component({
-  standalone: true, imports: [FormsModule, RouterLink, ButtonModule, InputTextModule],
+  standalone: true, imports: [DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule],
   styleUrl: './privacy.scss',
   template: `
     <main class="privacy-standalone">
-      <a routerLink="/login">Volver a iniciar sesión</a>
-      <a routerLink="/politica-privacidad">Política de privacidad de HF One</a>
+      <nav class="privacy-actions" aria-label="Accesos">
+        <a routerLink="/login">Volver a iniciar sesión</a>
+        <a routerLink="/politica-privacidad">Política de privacidad de HF One</a>
+      </nav>
       <h1>Matriculación contractual</h1>
+      <p class="privacy-step">2 de 3 · Contraseña y documentos</p>
       <form (ngSubmit)="submit()">
         <fieldset [disabled]="busy()">
-          <legend>{{ handoff ? 'Establecer contraseña propia' : 'Revisión del representante' }}</legend>
+          <legend>{{ handoff ? 'Establecer contraseña propia' : 'Revisar documentos como representante' }}</legend>
           <label>Usuario<input pInputText name="username" [(ngModel)]="username" required maxlength="100" autocomplete="username" /></label>
-          <label>{{ handoff ? 'Contraseña inicial o vigente' : 'Contraseña bajo tu custodia' }}
+          <label>{{ handoff ? 'Contraseña provisional o vigente' : 'Tu contraseña' }}
             <input pInputText name="password" [(ngModel)]="password" required type="password" autocomplete="current-password" /></label>
           @if (handoff) {
             <label>Nueva contraseña<input pInputText name="newPassword" [(ngModel)]="newPassword" required
-              type="password" minlength="12" maxlength="256" autocomplete="new-password" /></label>
+              type="password" minlength="12" maxlength="256" autocomplete="new-password" aria-describedby="enrollment-password-rules" /></label>
+            <small id="enrollment-password-rules">Usa de 12 a 256 caracteres y una contraseña distinta de la provisional.</small>
+            <label>Repite la nueva contraseña<input pInputText name="newPasswordConfirmation" [(ngModel)]="newPasswordConfirmation"
+              required type="password" maxlength="256" autocomplete="new-password" /></label>
+            @if (newPasswordConfirmation && newPassword !== newPasswordConfirmation) {
+              <p class="privacy-error" role="status">Las contraseñas no coinciden.</p>
+            }
           }
-          <button pButton type="submit" [disabled]="busy() || !username || !password || (handoff && !newPassword)">
-            {{ handoff ? 'Cambiar contraseña' : 'Revisar documentos' }}
-          </button>
-          <button pButton type="button" severity="secondary" (click)="switchMode()">
-            {{ handoff ? 'Ya tengo mi contraseña' : 'Establecer contraseña propia' }}
-          </button>
+          <div class="privacy-actions">
+            <button pButton type="submit" [disabled]="busy() || !username || !password || (handoff && !newPasswordValid)">
+              {{ handoff ? 'Guardar mi contraseña' : 'Revisar documentos' }}
+            </button>
+            <button pButton outlined type="button" (click)="switchMode()">
+              {{ handoff ? 'Ya tengo mi contraseña' : 'Establecer contraseña propia' }}
+            </button>
+          </div>
         </fieldset>
       </form>
       @if (error()) { <p role="alert" class="privacy-error">{{ error() }}</p> }
       @if (status()) { <p role="status">{{ status() }}</p> }
       @if (review(); as data) {
-        <h2>Documentos · {{ data.document.version }}</h2>
+        <h2>{{ data.companyName }}</h2>
+        <p>RUC {{ data.companyRuc }} · Versión {{ data.document.version }} · Vigente desde {{ data.document.publishedAt | date:'dd/MM/yyyy HH:mm' }}</p>
         @if (data.firstActivationPending) { <p><strong>Requisito de primera activación</strong></p> }
+        @for (section of sections; track section.id) {
+          @if (data.document[section.id]; as text) {
+            <details class="privacy-legal-section">
+              <summary>{{ section.title }}</summary>
+              <div class="privacy-document">{{ text }}</div>
+              <button pButton outlined type="button" (click)="download(data.document, section.id)">
+                <i class="pi pi-download" aria-hidden="true"></i> Descargar {{ section.title }}
+              </button>
+            </details>
+          }
+        }
         @if (!data.ownOperation) {
-          <h3>Términos del servicio</h3><div class="privacy-document">{{ data.document.terms }}</div>
-          <h3>Acuerdo de tratamiento de datos</h3><div class="privacy-document">{{ data.document.processingAgreement }}</div>
+          @if (!data.dpaRequired) { <p>El acuerdo de tratamiento no aplica a esta matrícula.</p> }
           @if (data.contractRecorded) { <p>Aceptación contractual registrada.</p> }
-          @else { <label class="privacy-check"><input type="checkbox" [(ngModel)]="contract" [disabled]="busy()" /> Acepto los términos y el acuerdo de tratamiento.</label> }
+          @else { <label class="privacy-check"><input type="checkbox" [(ngModel)]="contract" [disabled]="busy()" />
+            Acepto los términos{{ data.dpaRequired ? ' y el acuerdo de tratamiento' : '' }}.</label> }
         } @else { <p>Operación propia verificada: no se registra un contrato consigo mismo.</p> }
-        <h3>Política de privacidad de HF One</h3><div class="privacy-document">{{ data.document.policy }}</div>
         @if (data.policyReceived) { <p>Recepción registrada.</p> }
         @else { <label class="privacy-check"><input type="checkbox" [(ngModel)]="policy" [disabled]="busy()" /> Recibí la política de privacidad. No es consentimiento.</label> }
         @if (!data.policyReceived || (!data.ownOperation && !data.contractRecorded)) {
@@ -53,6 +77,8 @@ import { privacyError } from './privacy-errors';
             <input pInputText name="confirmationPassword" [(ngModel)]="confirmationPassword" type="password" autocomplete="current-password" />
           </label>
           <button pButton type="button" (click)="confirm(data)" [disabled]="busy() || !confirmationPassword || (!contract && !policy)">Registrar confirmaciones</button>
+        } @else if (data.firstActivationPending) {
+          <p role="status">Documentos completados. Ahora Plataforma verifica la entrega y activa la empresa.</p>
         }
       }
     </main>
@@ -65,31 +91,39 @@ export class PrivacyEnrollment {
   readonly status = signal('');
   readonly error = signal('');
   readonly busy = signal(false);
-  handoff = false;
+  handoff = true;
+  readonly sections = legalSections;
+  readonly download = downloadLegal;
   username = '';
   password = '';
   newPassword = '';
+  newPasswordConfirmation = '';
   confirmationPassword = '';
   private reviewedUsername = '';
   contract = false;
   policy = false;
+  get newPasswordValid() {
+    return this.newPassword.length >= 12 && this.newPassword.length <= 256 && /\S/.test(this.newPassword)
+      && this.newPassword !== this.password && this.newPassword === this.newPasswordConfirmation;
+  }
 
   switchMode() {
     this.handoff = !this.handoff;
     this.review.set(null);
-    this.password = this.newPassword = this.confirmationPassword = '';
+    this.password = this.newPassword = this.newPasswordConfirmation = this.confirmationPassword = '';
     this.status.set('');
     this.error.set('');
   }
   submit() {
+    if (this.busy() || !this.username.trim() || !this.password || (this.handoff && !this.newPasswordValid)) return;
     const username = this.username.trim();
     this.review.set(null);
     this.contract = this.policy = false;
     this.confirmationPassword = '';
     if (this.handoff) {
-      this.run(this.api.handoff(username, this.password, this.newPassword), () => {
+      this.run(this.api.handoff(username, this.password, this.newPassword, this.newPasswordConfirmation), () => {
         this.handoff = false;
-        this.status.set('Contraseña actualizada. Plataforma debe verificar la entrega antes de habilitar la revisión.');
+        this.status.set('Contraseña guardada. Si eres el representante, revisa los documentos con tu nueva contraseña. Si solo administras el comercio, espera la activación.');
       });
     } else {
       this.run(this.api.review(username, this.password), result => {
@@ -97,7 +131,7 @@ export class PrivacyEnrollment {
         this.review.set(result);
       });
     }
-    this.password = this.newPassword = '';
+    this.password = this.newPassword = this.newPasswordConfirmation = '';
   }
   confirm(review: EnrollmentReview) {
     const { contract, policy } = this;

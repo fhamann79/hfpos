@@ -113,6 +113,135 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/Auth/me", token)).StatusCode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Three_stage_enrollment_uses_original_credentials_and_never_grants_commercial_access_to_contractual_accounts(bool samePerson)
+    {
+        const string limited = "/api/privacy/enrollment";
+        const string repInitial = "synthetic-only-representative-initial";
+        const string repPrivate = "synthetic-only-representative-private";
+        var actor = await ActorAsync();
+        var request = Request("privacy-enrollment", 19354);
+        var admin = request.InitialAdmin.Username;
+        var rep = samePerson ? admin : "representative-only";
+        request = request with { Representative = new(samePerson, samePerson ? null : new(rep, "rep@test.local", repInitial),
+            "Synthetic verified authority", true, false, samePerson ? null : "LAB-193-DPA-NOT-APPLICABLE") };
+
+        using var factory = new PlatformApiFactory(database);
+        using var platform = factory.CreateClient();
+        using var enrollment = factory.CreateClient();
+        using var operations = factory.CreateClient();
+        platform.DefaultRequestHeaders.Authorization = new("Bearer", await LoginAsync(platform, "/api/platform/auth/login", actor.Username));
+        const string directory = "/api/platform/tenants";
+        const string releases = "/api/platform/privacy/legal-releases";
+        var release = await ReadSuccess<PrivacyLegalDocument>(await platform.PostAsJsonAsync(releases,
+            new PrivacyLegalInput("enrollment-1", "Synthetic terms", "Synthetic DPA", "Synthetic policy", "LAB-193", true)));
+        await ErrorAsync(await platform.PostAsJsonAsync(directory, request with { Representative = null }),
+            400, "PRIVACY_REPRESENTATION_VERIFICATION_REQUIRED");
+        await ErrorAsync(await platform.PostAsJsonAsync(directory, request with { Representative = request.Representative! with { Verified = false } }),
+            400, "PRIVACY_REPRESENTATION_VERIFICATION_REQUIRED");
+        await using var db = database.CreateDbContext();
+        Assert.False(await db.Companies.AnyAsync());
+        var created = await ReadSuccess<TenantProvisionResult>(await platform.PostAsJsonAsync(directory, request));
+        var id = created.Tenant.Company.Id;
+        var route = $"{directory}/{id}";
+        var privacy = $"{route}/privacy";
+        var state = await ReadSuccess<PrivacyPlatformStatus>(await platform.GetAsync(privacy));
+        Assert.Equal(rep, state.Representation?.Username);
+        Assert.Equal(!samePerson, state.Representation?.ContractualOnly);
+        var initial = samePerson ? Password : repInitial;
+        var owned = samePerson ? OwnedPassword : repPrivate;
+        await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff", new PrivacyHandoffRequest(rep, initial + "x", owned, owned)),
+            401, "PRIVACY_ENROLLMENT_CREDENTIALS");
+        await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(rep, initial)),
+            409, "PRIVACY_CUSTODY_VERIFICATION_REQUIRED");
+        await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff", new PrivacyHandoffRequest(rep, initial, owned, owned + "x")),
+            400, "PASSWORD_POLICY_INVALID");
+        CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/handoff", new PrivacyHandoffRequest(rep, initial, owned, owned)));
+        await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(rep, initial)),
+            401, "PRIVACY_ENROLLMENT_CREDENTIALS");
+        var review = await ReadSuccess<PrivacyEnrollmentReview>(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(rep, owned)));
+        Assert.Equal(request.Company.Name, review.CompanyName);
+        Assert.Equal(request.Company.Ruc, review.CompanyRuc);
+        Assert.Equal(samePerson, review.DpaRequired);
+        Assert.Equal(samePerson ? release.ProcessingAgreement : "", review.Document.ProcessingAgreement);
+        var confirmation = new PrivacyEnrollmentConfirmation(rep, owned, review.RepresentationId, release.Id, true, true);
+        CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/confirm", confirmation));
+        CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/confirm", confirmation));
+        Assert.Equal(samePerson ? 3 : 2, await db.PrivacyLegalEvidence.CountAsync(x => x.CompanyId == id));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await enrollment.GetAsync("/api/auth/me")).StatusCode);
+        await ErrorAsync(await platform.PostAsJsonAsync($"{route}/activate", new TenantLifecycleRequest("Synthetic first activation")),
+            409, "PRIVACY_FIRST_ACTIVATION_REQUIREMENTS");
+        CheckNoContent(await platform.PutAsJsonAsync($"{privacy}/representation/{review.RepresentationId}/custody",
+            new PrivacyCustodyInput("Synthetic receipt confirmed directly", true)));
+        if (!samePerson)
+        {
+            await ErrorAsync(await platform.PostAsJsonAsync($"{route}/activate", new TenantLifecycleRequest("Synthetic first activation")),
+                409, "PRIVACY_INITIAL_ADMIN_PASSWORD_REQUIRED");
+            CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/handoff", new PrivacyHandoffRequest(admin, Password, OwnedPassword, OwnedPassword)));
+            await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(admin, OwnedPassword)),
+                401, "PRIVACY_ENROLLMENT_CREDENTIALS");
+        }
+        Assert.True((await ReadSuccess<TenantProvisionResult>(await platform.PostAsJsonAsync(directory, request))).WasAlreadyProcessed);
+        var snapshot = await db.PlatformTenantEvents.Where(e => e.CompanyId == id && e.RequestId != null)
+            .Select(e => e.ProvisioningSnapshot!).SingleAsync();
+        Assert.DoesNotContain(Password, snapshot);
+        Assert.DoesNotContain(repInitial, snapshot);
+        Assert.Single(await db.PrivacyRepresentations.Where(r => r.CompanyId == id).ToListAsync());
+        var active = await ReadSuccess<PlatformTenantDetailDto>(await platform.PostAsJsonAsync($"{route}/activate",
+            new TenantLifecycleRequest("Synthetic first activation")));
+        Assert.Contains(active.Events, e => e.EventType == "Activated");
+        Assert.Equal(samePerson ? 4 : 3, await db.PrivacyLegalEvidence.CountAsync(x => x.CompanyId == id));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await operations.PostAsJsonAsync("/api/auth/login", new { username = admin, password = Password })).StatusCode);
+        var jwt = await LoginAsync(operations, "/api/auth/login", admin, OwnedPassword);
+        var historical = await ReadSuccess<PrivacyLegalDocument>(await platform.GetAsync($"{releases}/{release.Id}"));
+        Assert.Equal(release, historical with { PublishedAt = release.PublishedAt });
+        Assert.InRange((release.PublishedAt - historical.PublishedAt).Duration(), TimeSpan.Zero, TimeSpan.FromMicroseconds(1));
+        if (!samePerson)
+        {
+            var identity = await db.Users.Include(x => x.Role).Include(x => x.ContractualIdentity).AsNoTracking()
+                .SingleAsync(x => x.CompanyId == id && x.Username == rep);
+            Assert.NotNull(identity.ContractualIdentity);
+            Assert.Null(identity.EstablishmentId);
+            Assert.Equal(AppRoles.Contractual, identity.Role.Code);
+            Assert.False(await db.RolePermissions.AnyAsync(x => x.RoleId == identity.RoleId));
+            foreach (var afterRevoke in new[] { false, true })
+            {
+                if (afterRevoke)
+                    CheckNoContent(await platform.DeleteAsync($"{privacy}/representation/{review.RepresentationId}"));
+                Assert.Equal(HttpStatusCode.Unauthorized, (await operations.PostAsJsonAsync("/api/auth/login", new { username = rep, password = owned })).StatusCode);
+                Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(operations, HttpMethod.Get, $"/api/Users/{identity.Id}", jwt)).StatusCode);
+                Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(operations, HttpMethod.Get, $"/api/Roles/{identity.RoleId}", jwt)).StatusCode);
+                using var update = new HttpRequestMessage(HttpMethod.Put, $"/api/Users/{identity.Id}") {
+                    Content = JsonContent.Create(new { email = identity.Email, isActive = true, roleId = identity.RoleId,
+                        emissionPointId = identity.EmissionPointId }) };
+                update.Headers.Authorization = new("Bearer", jwt);
+                Assert.Equal(HttpStatusCode.NotFound, (await operations.SendAsync(update)).StatusCode);
+                using var roleUpdate = new HttpRequestMessage(HttpMethod.Put, $"/api/Roles/{identity.RoleId}") {
+                    Content = JsonContent.Create(new { name = "Synthetic operational role", isActive = true }) };
+                roleUpdate.Headers.Authorization = new("Bearer", jwt);
+                Assert.Equal(HttpStatusCode.NotFound, (await operations.SendAsync(roleUpdate)).StatusCode);
+                using var recovery = new HttpRequestMessage(HttpMethod.Post, $"/api/account/recovery/users/{identity.Id}") {
+                    Content = JsonContent.Create(new { currentPassword = OwnedPassword, reason = "Synthetic test",
+                        deliveryReference = "Test case", identityConfirmed = true }) };
+                recovery.Headers.Authorization = new("Bearer", jwt);
+                await ErrorAsync(await operations.SendAsync(recovery), 409, "RECOVERY_NOT_ALLOWED");
+            }
+            await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(rep, owned)),
+                401, "PRIVACY_ENROLLMENT_CREDENTIALS");
+            const string newRepresentative = "representative-replacement";
+            CheckNoContent(await platform.PutAsJsonAsync($"{privacy}/representation",
+                new PrivacyRepresentationInput(0, "Synthetic replacement authority", false, true,
+                    ContractualAccount: new(newRepresentative, "replacement@test.local", repInitial))));
+            CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/handoff",
+                new PrivacyHandoffRequest(newRepresentative, repInitial, repPrivate, repPrivate)));
+            await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(newRepresentative, repPrivate)),
+                409, "PRIVACY_CUSTODY_VERIFICATION_REQUIRED");
+            Assert.True((await ReadSuccess<PlatformTenantDetailDto>(await platform.GetAsync(route))).Company.IsActive);
+        }
+    }
+
     [Fact]
     public async Task Privacy_HTTP_reissues_only_before_activation_and_isolates_private_and_public_documents()
     {

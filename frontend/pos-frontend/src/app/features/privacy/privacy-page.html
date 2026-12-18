@@ -60,7 +60,7 @@
                   <fieldset>
                     <legend>{{ audience.label }}</legend>
                     <label>Finalidades
-                      <select multiple [ngModel]="chosen(currentDraft.fields, audience.id)" (ngModelChange)="choose(currentDraft.fields, audience.id, $event)">
+                      <select multiple [ngModel]="selection()[audience.id]" (ngModelChange)="choose(currentDraft.fields, audience.id, $event)">
                         @for (purpose of purposes; track purpose.id) { <option [value]="purpose.id">{{ purpose.label }}</option> }
                       </select>
                     </label>

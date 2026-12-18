@@ -215,7 +215,7 @@ public sealed class PasswordRecoveryService(PosDbContext db,
     }
 
     private Task<User?> TenantUserAsync(int id, int companyId) => db.Users.Include(u => u.Company).Include(u => u.Role)
-        .Include(u => u.Establishment).Include(u => u.EmissionPoint).SingleOrDefaultAsync(u => u.Id == id && u.CompanyId == companyId);
+        .Include(u => u.Establishment).Include(u => u.EmissionPoint).SingleOrDefaultAsync(u => u.Id == id && u.CompanyId == companyId && u.ContractualIdentity == null);
     private static bool Active(User? u) => u is { IsActive: true, Company.IsActive: true, Role.IsActive: true,
         Establishment.IsActive: true, EmissionPoint.IsActive: true } && u.Role.CompanyId == u.CompanyId
         && u.Establishment.CompanyId == u.CompanyId && u.EmissionPoint.EstablishmentId == u.EstablishmentId;

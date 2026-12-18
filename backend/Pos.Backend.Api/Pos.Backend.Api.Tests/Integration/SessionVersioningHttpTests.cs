@@ -144,6 +144,15 @@ public sealed class SessionVersioningHttpTests(PostgresDatabaseFixture database)
         await using var baseline = await database.UseMigrationBaselineAsync(PostgresDatabaseFixture.PreDev532Migration);
         await database.ResetDataAsync();
         var tenant = await SeedTenantAsync("dev532", 53212);
+        // This test runs the current HTTP auth code on either side of a historical
+        // RBAC migration. Supply its empty, additive identity lookup without
+        // applying intervening migrations or changing the legacy users/roles.
+        await using var authSchema = database.CreateDbContext();
+        await authSchema.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE "PrivacyContractualIdentities" (
+                "UserId" integer PRIMARY KEY REFERENCES "Users" ("Id") ON DELETE RESTRICT
+            )
+            """);
         using var factory = new SecurityApiFactory(database);
         using var client = factory.CreateClient();
         var oldAdmin = await LoginAsync(client, tenant.AdminName);

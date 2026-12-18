@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import type { EnrollmentAccount } from '../../modules/platform/platform.model';
 
 export interface PrivacyPurpose { audience: 'users' | 'buyers'; purpose: string; basis: string; retention: string }
 export interface PrivacyAudience { collection: string; recipients: string; transfers: string; otherInformation: string }
@@ -22,6 +23,7 @@ export interface PrivacyEvidence { kind: string; documentId: number; version: st
 export interface EnrollmentReview {
   representationId: number; ownOperation: boolean; firstActivationPending: boolean; document: LegalDocument;
   contractRecorded: boolean; policyReceived: boolean;
+  companyName: string; companyRuc: string; dpaRequired: boolean;
 }
 export interface NotificationItem {
   key: string; category: 'information' | 'pendingAction' | 'activationRequirement'; title: string;
@@ -31,11 +33,12 @@ export interface NotificationPage { items: NotificationItem[]; unread: number; h
 export interface PublicPrivacyDocument { version: number | string; publishedAt: string; text: string }
 export interface PrivacyRepresentation {
   id: number; userId: number; username: string; reference: string; ownOperation: boolean;
-  handoffComplete: boolean; custodyVerified: boolean;
+  handoffComplete: boolean; custodyVerified: boolean; contractualOnly: boolean; documentsComplete: boolean;
 }
 export interface PrivacyPlatformStatus {
   firstActivationPending: boolean; communicatedAt: string | null; readyForActivation: boolean;
   representation: PrivacyRepresentation | null; candidates: { id: number; username: string }[];
+  initialAdminPasswordReady: boolean; separateInitialAdmin: boolean;
 }
 export interface LegalPublication {
   version: string; approvalReference: string; terms: string; processingAgreement: string; policy: string; confirmed: boolean;
@@ -65,8 +68,8 @@ export class PrivacyApi {
   evidence(page: number, own: boolean) {
     return this.http.get<PrivacyEvidence[]>(`${this.base}/evidence`, { params: { page, own } });
   }
-  handoff(username: string, password: string, newPassword: string) {
-    return this.http.post<void>(`${this.base}/enrollment/handoff`, { username, password, newPassword });
+  handoff(username: string, password: string, newPassword: string, confirmNewPassword: string) {
+    return this.http.post<void>(`${this.base}/enrollment/handoff`, { username, password, newPassword, confirmNewPassword });
   }
   review(username: string, password: string) {
     return this.http.post<EnrollmentReview>(`${this.base}/enrollment/review`, { username, password });
@@ -84,7 +87,7 @@ export class PrivacyApi {
   }
   communicate(companyId: number) { return this.http.post<void>(`${this.tenantPrivacy(companyId)}/regularization`, {}); }
   designate(companyId: number, body: { userId: number; reference: string; verified: boolean; ownOperation: boolean;
-    expectedRepresentationId: number | null }) {
+    expectedRepresentationId: number | null; contractualAccount: EnrollmentAccount | null; dpaExemptionReference: string | null }) {
     return this.http.put<void>(`${this.tenantPrivacy(companyId)}/representation`, body);
   }
   revoke(companyId: number, id: number) { return this.http.delete<void>(`${this.tenantPrivacy(companyId)}/representation/${id}`); }
@@ -95,6 +98,12 @@ export class PrivacyApi {
     return this.http.post<void>(`${this.tenantPrivacy(companyId)}/representation/${id}/reissue`,
       { newProvisionalPassword, reference, verified });
   }
+  reissueInitialAdmin(companyId: number, newProvisionalPassword: string, reference: string, verified: boolean) {
+    return this.http.post<void>(`${this.tenantPrivacy(companyId)}/initial-admin/reissue`,
+      { newProvisionalPassword, reference, verified });
+  }
   publishLegal(input: LegalPublication) { return this.http.post<LegalDocument>(`${this.api}/platform/privacy/legal-releases`, input); }
+  legalHistory(before: number) { return this.http.get<Pick<LegalDocument, 'id' | 'version' | 'publishedAt'>[]>(`${this.api}/platform/privacy/legal-releases`, { params: { before } }); }
+  platformLegal(id: number) { return this.http.get<LegalDocument>(`${this.api}/platform/privacy/legal-releases/${id}`); }
   private tenantPrivacy(companyId: number) { return `${this.api}/platform/tenants/${companyId}/privacy`; }
 }

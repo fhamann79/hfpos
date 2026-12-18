@@ -16,7 +16,7 @@ import { NotificationItem, NotificationPage, PrivacyApi } from '../../../feature
       <i class="pi pi-bell" aria-hidden="true"></i>
       @if (data()?.unread; as unread) { <span class="badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span> }
     </button>
-    <p-popover #panel (onShow)="open.set(true); load(1)" (onHide)="open.set(false)">
+    <p-popover #panel appendTo="body" styleClass="hf-notifications-popover" (onShow)="open.set(true); load(1)" (onHide)="open.set(false)">
       <section class="tray" aria-label="Notificaciones">
         <h2>Notificaciones</h2>
         @if (unavailable()) { <p role="status">No se pudieron cargar las notificaciones.</p> }
@@ -40,6 +40,7 @@ import { NotificationItem, NotificationPage, PrivacyApi } from '../../../feature
     .badge { position: absolute; top: 0; right: -.15rem; font-size: .7rem; background: #115e59; color: white;
       border-radius: 6px; padding: .1rem .25rem; min-inline-size: 1rem; text-align: center; }
     .tray { inline-size: min(20rem, 76vw); max-block-size: 65vh; overflow: auto; overflow-wrap: anywhere; }
+    a { color: #08695e; text-decoration: underline; text-underline-offset: .15em; }
     h2 { margin-block: 0 .5rem; font-size: 1.05rem; }
     article { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .3rem;
       padding-block: .65rem; border-block-end: 1px solid var(--p-content-border-color, #cbd5e1); margin-block-end: .4rem; }

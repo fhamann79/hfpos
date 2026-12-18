@@ -1,5 +1,10 @@
 namespace Pos.Backend.Api.Core.Entities;
 
+public sealed class PrivacyContractualIdentity
+{
+    public int UserId { get; set; }
+}
+
 public sealed class PrivacyLegalRelease
 {
     public int Id { get; set; }
@@ -18,6 +23,8 @@ public sealed class PrivacyTenant
     public bool FirstActivationPending { get; set; }
     public Guid PublicNoticeId { get; set; } = Guid.NewGuid();
     public DateTime? RegularizationCommunicatedAt { get; set; }
+    public int? InitialAdminId { get; set; }
+    public long? InitialAdminPasswordVersion { get; set; }
 }
 
 public sealed class PrivacyRepresentation
@@ -28,6 +35,8 @@ public sealed class PrivacyRepresentation
     public int VerifiedByPlatformUserId { get; set; }
     public string Reference { get; set; } = "";
     public bool OwnOperation { get; set; }
+    public string? DpaExemptionReference { get; set; }
+    public bool VerifyDeliveryAtActivation { get; set; }
     public DateTime VerifiedAt { get; set; }
     public long? HandoffSessionVersion { get; set; }
     public DateTime? HandoffAt { get; set; }

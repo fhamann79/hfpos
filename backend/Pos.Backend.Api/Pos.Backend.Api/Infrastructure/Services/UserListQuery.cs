@@ -12,7 +12,7 @@ public static class UserListQuery
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 200);
-        var query = context.Users.AsNoTracking().Where(user => user.CompanyId == companyId);
+        var query = context.Users.AsNoTracking().Where(user => user.CompanyId == companyId && user.ContractualIdentity == null);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLowerInvariant();
