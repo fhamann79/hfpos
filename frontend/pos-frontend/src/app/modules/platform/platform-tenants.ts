@@ -133,7 +133,9 @@ export class PlatformTenants implements OnInit, OnDestroy {
         this.form.controls.password.reset('');
         this.form.controls.representativePassword.reset('');
         this.requestId = null; this.provisionVisible = false;
-        this.notice.set(`Empresa ${result.tenant.company.name} creada. Pendiente de matriculación.`);
+        this.notice.set(result.wasAlreadyProcessed
+          ? `La solicitud de ${result.tenant.company.name} ya estaba procesada. No se generaron ni cambiaron contraseñas.`
+          : `Empresa ${result.tenant.company.name} creada. Pendiente de matriculación.`);
         this.first = 0; this.load(); this.openDetail(result.tenant.company);
       }, error: error => this.fail(error),
     });

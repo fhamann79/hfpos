@@ -44,7 +44,9 @@ import { NotificationItem, NotificationPage, PrivacyApi } from '../../../feature
     h2 { margin-block: 0 .5rem; font-size: 1.05rem; }
     article { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .3rem;
       padding-block: .65rem; border-block-end: 1px solid var(--p-content-border-color, #cbd5e1); margin-block-end: .4rem; }
-    article small { grid-column: 1; } article button { grid-column: 2; grid-row: 1 / span 2; }
+    article small { grid-column: 1; }
+    article > a { grid-column: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+    article > button { grid-column: 2; grid-row: 1 / span 2; inline-size: 2.25rem; block-size: 2.25rem; padding: 0; }
   `,
 })
 export class NotificationBell implements OnInit {

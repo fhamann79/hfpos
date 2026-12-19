@@ -230,6 +230,24 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
             }
             await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(rep, owned)),
                 401, "PRIVACY_ENROLLMENT_CREDENTIALS");
+
+            Assert.True(identity.IsActive);
+            Assert.True(await db.PrivacyRepresentations.AnyAsync(r => r.Id == review.RepresentationId && r.RevokedAt != null));
+            var lifecycle = new MasterDataLifecycleService(db, new TenantAdministrationGuard(db));
+            var guardError = await Assert.ThrowsAsync<MasterDataLifecycleException>(() =>
+                lifecycle.SetEmissionPointActiveAsync(id, identity.EmissionPointId, false));
+            Assert.Equal("EMISSION_POINT_HAS_ACTIVE_USERS", guardError.Message);
+            var operationalAdmin = await db.Users.SingleAsync(x => x.CompanyId == id && x.Username == admin);
+            var otherPoint = new EmissionPoint { EstablishmentId = operationalAdmin.EstablishmentId!.Value,
+                Code = "002", Name = "Synthetic operational point", IsActive = true, CreatedAt = DateTime.UtcNow };
+            db.EmissionPoints.Add(otherPoint);
+            await db.SaveChangesAsync();
+            operationalAdmin.EmissionPointId = otherPoint.Id;
+            await db.SaveChangesAsync();
+            await lifecycle.SetEmissionPointActiveAsync(id, identity.EmissionPointId, false);
+            Assert.False(await db.EmissionPoints.Where(e => e.Id == identity.EmissionPointId).Select(e => e.IsActive).SingleAsync());
+            Assert.True(await db.Users.AnyAsync(u => u.Id == identity.Id && u.IsActive && u.ContractualIdentity != null));
+
             const string newRepresentative = "representative-replacement";
             CheckNoContent(await platform.PutAsJsonAsync($"{privacy}/representation",
                 new PrivacyRepresentationInput(0, "Synthetic replacement authority", false, true,
@@ -240,6 +258,39 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
                 409, "PRIVACY_CUSTODY_VERIFICATION_REQUIRED");
             Assert.True((await ReadSuccess<PlatformTenantDetailDto>(await platform.GetAsync(route))).Company.IsActive);
         }
+    }
+
+    [Fact]
+    public async Task Privacy_separate_handoff_rejects_credentials_of_the_other_person_in_both_directions()
+    {
+        const string rep = "synthetic-separate-handoff-representative";
+        const string repInitial = "synthetic-handoff-provisional-rep";
+        const string repPrivate = "synthetic-handoff-owned-rep";
+        const string handoff = "/api/privacy/enrollment/handoff";
+        var actor = await ActorAsync();
+        var request = Request("privacy-separate-handoff", 19355) with
+        {
+            Representative = new(false, new(rep, "synthetic-separate-handoff@test.local", repInitial),
+                "Synthetic verified authority", true)
+        };
+        var admin = request.InitialAdmin.Username;
+        using var factory = new PlatformApiFactory(database);
+        using var platform = factory.CreateClient();
+        using var enrollment = factory.CreateClient();
+        platform.DefaultRequestHeaders.Authorization = new("Bearer", await LoginAsync(platform, "/api/platform/auth/login", actor.Username));
+        var created = await ReadSuccess<TenantProvisionResult>(await platform.PostAsJsonAsync("/api/platform/tenants", request));
+        await ErrorAsync(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(rep, repInitial + "x", Password, Password)),
+            401, "PRIVACY_ENROLLMENT_CREDENTIALS");
+        await ErrorAsync(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(rep, repInitial, Password, Password)),
+            409, "PRIVACY_HANDOFF_CHOOSE_ANOTHER_PASSWORD");
+        CheckNoContent(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(rep, repInitial, repPrivate, repPrivate)));
+        await ErrorAsync(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(admin, Password, repPrivate, repPrivate)),
+            409, "PRIVACY_HANDOFF_CHOOSE_ANOTHER_PASSWORD");
+        CheckNoContent(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(admin, Password, OwnedPassword, OwnedPassword)));
+        var state = await ReadSuccess<PrivacyPlatformStatus>(
+            await platform.GetAsync($"/api/platform/tenants/{created.Tenant.Company.Id}/privacy"));
+        Assert.True(state.InitialAdminPasswordReady);
+        Assert.True(state.Representation?.HandoffComplete);
     }
 
     [Fact]

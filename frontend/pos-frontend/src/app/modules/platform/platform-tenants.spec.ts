@@ -90,6 +90,19 @@ describe('Platform tenant workflows', () => {
     expect(component.detail()?.company.id).toBe(tenant.id); expect(component.notice()).toContain('creada');
     expect(api.tenants).toHaveBeenCalledTimes(2); expect(api.events).toHaveBeenCalledWith(tenant.id, 1, 10);
   });
+  it('reports a replay without issuing new credentials or claiming a new tenant', () => {
+    validForm();
+    component.form.patchValue({ representativeMode: 'separate', representativeUsername: 'synthetic-rep',
+      representativeEmail: 'rep@test.local', representativePassword: 'synthetic-rep-provisional' });
+    api.provision.mockReturnValue(of({ tenant: detail, wasAlreadyProcessed: true }));
+    component.provision();
+    expect(component.notice()).toContain('ya estaba procesada');
+    expect(component.notice()).toContain('No se generaron ni cambiaron contraseñas');
+    expect(component.notice()).not.toContain('creada');
+    expect(component.form.controls.password.value).toBe('');
+    expect(component.form.controls.representativePassword.value).toBe('');
+    expect(component.detail()?.company.id).toBe(tenant.id);
+  });
   it('reuses the administrator or requests a distinct contractual account explicitly', () => {
     validForm();
     const pending = new Subject<ProvisionResult>();

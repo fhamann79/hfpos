@@ -296,6 +296,14 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
         if (rep?.HandoffSessionVersion == candidate.SessionVersion
             || (rep is null && initialAdmin && state!.InitialAdminPasswordVersion == candidate.SessionVersion))
             throw Error("PRIVACY_HANDOFF_ALREADY_COMPLETED", 409);
+
+        var otherUserId = state?.InitialAdminId;
+        if (otherUserId == candidate.Id)
+            otherUserId = await ActiveRepresentation(candidate.CompanyId).Where(x => x.UserId != candidate.Id)
+                .Select(x => (int?)x.UserId).SingleOrDefaultAsync();
+        await RequireDistinctCredentialAsync(candidate.CompanyId, otherUserId, request.NewPassword,
+            "PRIVACY_HANDOFF_CHOOSE_ANOTHER_PASSWORD");
+
         var user = await db.Users.SingleAsync(x => x.Id == candidate.Id && x.CompanyId == candidate.CompanyId);
         user.PasswordHash = newHash;
         user.SessionVersion = checked(user.SessionVersion + 1);
@@ -407,13 +415,14 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
         await tx.CommitAsync();
     }
 
-    private async Task RequireDistinctCredentialAsync(int companyId, int? otherUserId, string password)
+    private async Task RequireDistinctCredentialAsync(int companyId, int? otherUserId, string password,
+        string errorCode = "PRIVACY_SEPARATE_IDENTITY_REQUIRED")
     {
         if (otherUserId is null) return;
         var otherHash = await db.Users.Where(x => x.CompanyId == companyId && x.Id == otherUserId)
             .Select(x => x.PasswordHash).SingleOrDefaultAsync();
         if (otherHash is not null && Hasher.VerifyHashedPassword(Dummy, otherHash, password) != PasswordVerificationResult.Failed)
-            throw Error("PRIVACY_SEPARATE_IDENTITY_REQUIRED", 409);
+            throw Error(errorCode, 409);
     }
 
     internal static Task<PrivacyLegalRelease?> CurrentAsync(PosDbContext db) =>

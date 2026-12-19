@@ -106,28 +106,40 @@ internal static class ReleasePilotSmoke
                 "Synthetic privacy policy only", "Synthetic approval for release rehearsal only", true));
         var provision = await PostAsync<TenantProvisionResult>(platform, "/api/platform/tenants", new TenantProvisionRequest(Guid.NewGuid(),
             new("SYNTHETIC HF One PILOT", "9000000000531", "America/Guayaquil"), new("Pilot source", "Synthetic avenue"),
-            new("Pilot point"), new("pilot-tenant", "pilot-tenant@example.invalid", TenantInitialPassword)));
+            new("Pilot point"), new("pilot-tenant", "pilot-tenant@example.invalid", TenantInitialPassword),
+            new(UsesInitialAdmin: true, Account: null, Reference: "Synthetic representative verification only", Verified: true)));
         Assert.True(provision.Tenant.Company.FirstActivationPending);
         Assert.False(provision.Tenant.Company.IsActive);
         var tenantUrl = $"/api/platform/tenants/{provision.Tenant.Company.Id}";
         var privacyUrl = $"{tenantUrl}/privacy";
         var status = await GetAsync<PrivacyPlatformStatus>(platform, privacyUrl);
-        var representative = Assert.Single(status.Candidates, user => user.Username == "pilot-tenant");
-        await SendNoContentAsync(platform, HttpMethod.Put, $"{privacyUrl}/representation",
-            new PrivacyRepresentationInput(representative.Id, "Synthetic representative verification only", false, true));
-        await SendNoContentAsync(tenant, HttpMethod.Post, "/api/privacy/enrollment/handoff",
-            new PrivacyHandoffRequest("pilot-tenant", TenantInitialPassword, TenantPassword));
-        status = await GetAsync<PrivacyPlatformStatus>(platform, privacyUrl);
         var representation = Assert.IsType<PrivacyRepresentationStatus>(status.Representation);
-        Assert.True(representation.HandoffComplete);
-        await SendNoContentAsync(platform, HttpMethod.Put, $"{privacyUrl}/representation/{representation.Id}/custody",
-            new PrivacyCustodyInput("Synthetic custody verification only", true));
+        Assert.Equal("pilot-tenant", representation.Username);
+        Assert.False(status.SeparateInitialAdmin);
+        Assert.False(status.InitialAdminPasswordReady);
+        Assert.False(representation.HandoffComplete);
+        await SendNoContentAsync(tenant, HttpMethod.Post, "/api/privacy/enrollment/handoff",
+            new PrivacyHandoffRequest("pilot-tenant", TenantInitialPassword, TenantPassword, TenantPassword));
         var review = await PostAsync<PrivacyEnrollmentReview>(tenant, "/api/privacy/enrollment/review",
             new PrivacyReviewRequest("pilot-tenant", TenantPassword));
         Assert.Equal(legal.Id, review.Document.Id);
         Assert.Equal(representation.Id, review.RepresentationId);
+        Assert.Equal(legal.Terms, review.Document.Terms);
+        Assert.Equal(legal.ProcessingAgreement, review.Document.ProcessingAgreement);
+        Assert.Equal(legal.Policy, review.Document.Policy);
+        Assert.True(review.DpaRequired);
         await SendNoContentAsync(tenant, HttpMethod.Post, "/api/privacy/enrollment/confirm",
             new PrivacyEnrollmentConfirmation("pilot-tenant", TenantPassword, review.RepresentationId, review.Document.Id, true, true));
+        status = await GetAsync<PrivacyPlatformStatus>(platform, privacyUrl);
+        representation = Assert.IsType<PrivacyRepresentationStatus>(status.Representation);
+        Assert.True(status.InitialAdminPasswordReady);
+        Assert.True(representation.DocumentsComplete);
+        Assert.False(representation.CustodyVerified);
+        Assert.False(status.ReadyForActivation);
+        await SendNoContentAsync(platform, HttpMethod.Put, $"{privacyUrl}/representation/{representation.Id}/custody",
+            new PrivacyCustodyInput("Synthetic custody verification only", true));
+        status = await GetAsync<PrivacyPlatformStatus>(platform, privacyUrl);
+        Assert.True(status.ReadyForActivation);
         var activated = await PostAsync<PlatformTenantDetailDto>(platform, $"{tenantUrl}/activate",
             new TenantLifecycleRequest("Synthetic pilot first activation"));
         Assert.True(activated.Company.IsActive);
