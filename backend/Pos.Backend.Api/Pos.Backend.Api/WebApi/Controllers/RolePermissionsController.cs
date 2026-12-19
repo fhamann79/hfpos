@@ -34,7 +34,7 @@ public class RolePermissionsController : ControllerBase
     public async Task<ActionResult<IEnumerable<PermissionDto>>> Get(int roleId)
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
-        var roleExists = await _context.Roles.AnyAsync(r => r.Id == roleId && r.CompanyId == tenant.CompanyId);
+        var roleExists = await OperationalRoles.ForCompany(_context, tenant.CompanyId).AnyAsync(r => r.Id == roleId);
         if (!roleExists)
         {
             return NotFound(new ApiErrorResponse { Error = "ROLE_NOT_FOUND" });
@@ -69,7 +69,7 @@ public class RolePermissionsController : ControllerBase
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
         await using var tx = await _administrationGuard.BeginChangeAsync(tenant.CompanyId);
-        var role = await _context.Roles.FirstOrDefaultAsync(r => r.Id == roleId && r.CompanyId == tenant.CompanyId);
+        var role = await OperationalRoles.ForCompany(_context, tenant.CompanyId).FirstOrDefaultAsync(r => r.Id == roleId);
         if (role is null)
         {
             return NotFound(new ApiErrorResponse { Error = "ROLE_NOT_FOUND" });

@@ -51,6 +51,18 @@ h4 {
   backdrop-filter: blur(1.5px);
 }
 
+/* The notifications popover is attached to body, outside app-shell styling. */
+.hf-notifications-popover.p-popover {
+  --p-popover-background: #fff;
+  --p-popover-border-color: #cbd5e1;
+  background: #fff;
+  color: #253238;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #25323829;
+}
+.hf-notifications-popover .p-popover-content { padding: .85rem; }
+
 /* PrimeNG 21 form controls: solid light theme for selects, overlays, checkboxes and switches */
 .p-select {
   display: inline-flex;

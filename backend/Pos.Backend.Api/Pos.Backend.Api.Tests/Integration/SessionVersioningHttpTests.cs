@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -142,6 +144,15 @@ public sealed class SessionVersioningHttpTests(PostgresDatabaseFixture database)
         await using var baseline = await database.UseMigrationBaselineAsync(PostgresDatabaseFixture.PreDev532Migration);
         await database.ResetDataAsync();
         var tenant = await SeedTenantAsync("dev532", 53212);
+        // This test runs the current HTTP auth code on either side of a historical
+        // RBAC migration. Supply its empty, additive identity lookup without
+        // applying intervening migrations or changing the legacy users/roles.
+        await using var authSchema = database.CreateDbContext();
+        await authSchema.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE "PrivacyContractualIdentities" (
+                "UserId" integer PRIMARY KEY REFERENCES "Users" ("Id") ON DELETE RESTRICT
+            )
+            """);
         using var factory = new SecurityApiFactory(database);
         using var client = factory.CreateClient();
         var oldAdmin = await LoginAsync(client, tenant.AdminName);
@@ -151,7 +162,7 @@ public sealed class SessionVersioningHttpTests(PostgresDatabaseFixture database)
             c.Type == AppClaims.Permission && c.Value == AppPermissions.CatalogProductPricesBatch);
 
         await using var context = database.CreateDbContext();
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync(TenantAdminBatchPriceMigrationTests.MigrationId);
         await AssertErrorAsync(await SendAsync(client, HttpMethod.Get, "/api/Auth/me", oldAdmin),
             HttpStatusCode.Unauthorized, "SESSION_STALE");
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/Auth/me", oldStaff)).StatusCode);

@@ -16,6 +16,7 @@ import { PlatformStore } from './platform.store';
 import { Tenant, TenantDetail, TenantDraft, TenantEvent } from './platform.model';
 import { resolveHttpErrorMessage } from '../../core/utils/http-error-normalizer';
 import { NEW_PASSWORD_VALIDATORS } from '../../core/security/password-policy';
+import { privacyError } from '../../features/privacy/privacy-errors';
 
 type TenantReadScope = 'list' | 'detail' | 'events';
 
@@ -42,7 +43,8 @@ export class PlatformTenants implements OnInit, OnDestroy {
   readonly eventTotal = signal(0);
   readonly eventLoading = signal(false);
   search = ''; status: string | null = null; first = 0; rows = 20; eventFirst = 0;
-  readonly statuses = [{ label: 'Todos', value: null }, { label: 'Activo', value: 'Active' }, { label: 'Suspendido', value: 'Suspended' }];
+  readonly statuses = [{ label: 'Todos', value: null }, { label: 'Activo', value: 'Active' }, { label: 'Suspendido', value: 'Suspended' },
+    { label: 'Primera activación pendiente', value: 'PendingActivation' }];
   provisionVisible = false; detailVisible = false;
   lifecycleTarget: Tenant | null = null; lifecycleActive = false; reason = '';
   private requestId: string | null = null;
@@ -68,6 +70,9 @@ export class PlatformTenants implements OnInit, OnDestroy {
     emissionPointCode: ['001', [Validators.required, Validators.pattern(/^(?!000)[0-9]{3}$/)]],
     username: ['', [Validators.required, Validators.maxLength(100)]], email: ['', [Validators.required, Validators.email, Validators.maxLength(320)]],
     password: ['', NEW_PASSWORD_VALIDATORS],
+    representativeMode: [''],
+    representativeUsername: [''], representativeEmail: [''], representativePassword: [''],
+    representationReference: [''], representationVerified: [false], regime: ['standard'], dpaExemptionReference: [''],
   });
   constructor() {
     this.form.valueChanges.subscribe(() => { this.requestId = null; });
@@ -94,21 +99,44 @@ export class PlatformTenants implements OnInit, OnDestroy {
       emissionPoint: 'Caja Principal', establishmentCode: '001', emissionPointCode: '001', username: '', email: '', password: '' });
     this.setError(''); this.provisionVisible = true;
   }
-  closeProvision() { if (!this.saving()) { this.form.controls.password.reset(''); this.requestId = null; } }
+  closeProvision() {
+    if (!this.saving()) {
+      this.form.controls.password.reset('');
+      this.form.controls.representativePassword.reset('');
+      this.requestId = null;
+    }
+  }
   provision() {
     if (this.saving()) return;
     if (this.form.invalid) { this.form.markAllAsTouched(); this.setError('Revisa los campos requeridos, RUC, email y contrase\u00f1a (m\u00ednimo 12 caracteres).'); return; }
     const value = this.form.getRawValue();
+    if (!value.representativeMode || !value.representationVerified || !value.representationReference.trim()
+      || (value.regime === 'noDpa' && !value.dpaExemptionReference.trim())
+      || (value.representativeMode === 'separate' && (!value.representativeUsername.trim()
+        || !value.representativeEmail.trim() || value.representativePassword.length < 12))) {
+      this.setError('Identifica al representante, verifica su facultad y completa los datos de entrega y respaldo aplicables.');
+      return;
+    }
     const draft: TenantDraft = { company: { name: value.name, ruc: value.ruc, timeZoneId: value.timeZoneId },
       initialEstablishment: { name: value.establishment, address: value.address, code: value.establishmentCode },
       initialEmissionPoint: { name: value.emissionPoint, code: value.emissionPointCode },
-      initialAdmin: { username: value.username, email: value.email, password: value.password } };
+      initialAdmin: { username: value.username, email: value.email, password: value.password },
+      representative: { usesInitialAdmin: value.representativeMode === 'admin',
+        account: value.representativeMode === 'separate' ? {
+          username: value.representativeUsername, email: value.representativeEmail, password: value.representativePassword,
+        } : null, reference: value.representationReference, verified: value.representationVerified,
+        ownOperation: value.regime === 'own', dpaExemptionReference: value.regime === 'noDpa' ? value.dpaExemptionReference : null } };
     this.requestId ??= crypto.randomUUID();
     this.saving.set(true); this.setError('');
     this.api.provision({ ...draft, requestId: this.requestId }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: result => {
-        this.form.controls.password.reset(''); this.requestId = null; this.provisionVisible = false;
-        this.notice.set(`Empresa ${result.tenant.company.name} creada.`); this.first = 0; this.load(); this.openDetail(result.tenant.company);
+        this.form.controls.password.reset('');
+        this.form.controls.representativePassword.reset('');
+        this.requestId = null; this.provisionVisible = false;
+        this.notice.set(result.wasAlreadyProcessed
+          ? `La solicitud de ${result.tenant.company.name} ya estaba procesada. No se generaron ni cambiaron contraseñas.`
+          : `Empresa ${result.tenant.company.name} creada. Pendiente de matriculación.`);
+        this.first = 0; this.load(); this.openDetail(result.tenant.company);
       }, error: error => this.fail(error),
     });
   }
@@ -145,9 +173,9 @@ export class PlatformTenants implements OnInit, OnDestroy {
   lifecycle() {
     if (this.saving() || !this.lifecycleTarget) return;
     if (!this.reason.trim() || this.reason.trim().length > 500) { this.setError('Ingresa un motivo de hasta 500 caracteres.'); return; }
-    const id = this.lifecycleTarget.id; this.saving.set(true);
+    const id = this.lifecycleTarget.id; const first = this.lifecycleTarget.firstActivationPending; this.saving.set(true);
     this.api.setActive(id, this.lifecycleActive, this.reason.trim()).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: detail => { this.lifecycleTarget = null; this.notice.set(detail.company.isActive ? 'Empresa reactivada.' : 'Empresa suspendida.');
+      next: detail => { this.lifecycleTarget = null; this.notice.set(detail.company.isActive ? first ? 'Empresa activada.' : 'Empresa reactivada.' : 'Empresa suspendida.');
         this.setError(''); this.load(); if (!this.destroyed && this.detailVisible && this.selectedDetailId === id) {
           // The mutation result supersedes even a still-pending detail GET for this selection.
           ++this.detailSequence; this.detailLoading.set(false);
@@ -157,7 +185,10 @@ export class PlatformTenants implements OnInit, OnDestroy {
       error: error => this.fail(error),
     });
   }
-  eventLabel(type: TenantEvent['eventType']) { return { Provisioned: 'Provisionado', Suspended: 'Suspendido', Reactivated: 'Reactivado' }[type]; }
+  eventLabel(type: TenantEvent['eventType']) {
+    return { Provisioned: 'Aprovisionamiento', Suspended: 'Suspensión', Reactivated: 'Reactivación',
+      Activated: 'Primera activación', InitialAdminCredentialReissued: 'Reemisión de acceso del administrador' }[type];
+  }
   logout() { this.store.clear(); this.router.navigate(['/platform/login']); }
   private setError(message: string) {
     if (message) ++this.errorSequence;
@@ -172,7 +203,8 @@ export class PlatformTenants implements OnInit, OnDestroy {
     this.error.set(this.protectedError || latest.message);
   }
   private fail(error: unknown, scope?: TenantReadScope) {
-    const message = error instanceof HttpErrorResponse
+    const code = error instanceof HttpErrorResponse ? error.error?.error : null;
+    const message = typeof code === 'string' && code.startsWith('PRIVACY_') ? privacyError(error) : error instanceof HttpErrorResponse
       ? resolveHttpErrorMessage(error, 'No se pudo completar la operaci\u00f3n.')
       : 'No se pudo completar la operaci\u00f3n.';
     if (scope) this.setReadError(scope, message); else this.setError(message);

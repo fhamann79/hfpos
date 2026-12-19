@@ -78,7 +78,7 @@ public class OperationalContextAccessor : IOperationalContextAccessor
 
         var user = await _dbContext.Users
             .AsNoTracking()
-            .Where(u => u.Id == userId)
+            .Where(u => u.Id == userId && u.ContractualIdentity == null)
             .Select(u => new
             {
                 u.Id,

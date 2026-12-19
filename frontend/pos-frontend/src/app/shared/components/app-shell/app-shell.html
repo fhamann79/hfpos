@@ -54,6 +54,7 @@
             <strong>{{ username() }}</strong>
             <small>{{ roleLabel() }}</small>
           </div>
+          @if (me()) { <app-notification-bell /> }
           <p-button
             label="Salir"
             icon="pi pi-sign-out"

@@ -16,6 +16,14 @@ public class PosDbContext : DbContext
     public DbSet<PasswordSecurityAudit> PasswordSecurityAudits { get; set; }
     public DbSet<PlatformUser> PlatformUsers { get; set; }
     public DbSet<PlatformTenantEvent> PlatformTenantEvents { get; set; }
+    public DbSet<PrivacyTenant> PrivacyTenants => Set<PrivacyTenant>();
+    public DbSet<PrivacyRepresentation> PrivacyRepresentations => Set<PrivacyRepresentation>();
+    public DbSet<PrivacyLegalRelease> PrivacyLegalReleases => Set<PrivacyLegalRelease>();
+    public DbSet<PrivacyLegalEvidence> PrivacyLegalEvidence => Set<PrivacyLegalEvidence>();
+    public DbSet<PrivacyNoticeDraft> PrivacyNoticeDrafts => Set<PrivacyNoticeDraft>();
+    public DbSet<PrivacyNotice> PrivacyNotices => Set<PrivacyNotice>();
+    public DbSet<PrivacyNoticeReceipt> PrivacyNoticeReceipts => Set<PrivacyNoticeReceipt>();
+    public DbSet<InternalNotificationRead> InternalNotificationReads => Set<InternalNotificationRead>();
     public DbSet<Role> Roles { get; set; }
     public DbSet<Permission> Permissions { get; set; }
     public DbSet<RolePermission> RolePermissions { get; set; }
@@ -60,6 +68,7 @@ public class PosDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        PrivacyModel.Configure(modelBuilder);
 
         modelBuilder.Entity<PosFavoriteList>(entity =>
         {
@@ -207,7 +216,7 @@ public class PosDbContext : DbContext
             entity.HasOne(e => e.PlatformUser).WithMany().HasForeignKey(e => e.PlatformUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(e => e.InitialAdminUser).WithMany().HasForeignKey(e => e.InitialAdminUserId).OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(t => t.HasCheckConstraint("CK_PlatformTenantEvents_Type",
-                "(\"EventType\" = 'Provisioned' AND \"RequestId\" IS NOT NULL AND \"InitialAdminUserId\" IS NOT NULL AND \"ProvisioningSnapshot\" IS NOT NULL) OR (\"EventType\" IN ('Suspended', 'Reactivated') AND \"RequestId\" IS NULL AND \"InitialAdminUserId\" IS NULL AND \"ProvisioningSnapshot\" IS NULL AND \"Reason\" IS NOT NULL AND length(trim(\"Reason\")) > 0)"));
+                "(\"EventType\" = 'Provisioned' AND \"RequestId\" IS NOT NULL AND \"InitialAdminUserId\" IS NOT NULL AND \"ProvisioningSnapshot\" IS NOT NULL) OR (\"EventType\" IN ('Suspended', 'Reactivated', 'Activated', 'InitialAdminCredentialReissued') AND \"RequestId\" IS NULL AND \"InitialAdminUserId\" IS NULL AND \"ProvisioningSnapshot\" IS NULL AND \"Reason\" IS NOT NULL AND length(trim(\"Reason\")) > 0)"));
         });
 
         modelBuilder.Entity<Role>(entity =>

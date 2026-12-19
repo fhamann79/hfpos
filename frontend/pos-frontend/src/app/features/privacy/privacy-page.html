@@ -1,0 +1,136 @@
+  <section class="privacy-content">
+    <h1>Privacidad</h1>
+    @if (error()) { <p class="privacy-error" role="alert">{{ error() }}</p> }
+    @if (notice()) { <p role="status">{{ notice() }}</p> }
+    @if (self(); as status) {
+      <section>
+        <h2>Avisos para mi cuenta</h2>
+        <div class="privacy-actions">
+          @if (status.policy; as policy) {
+            <button pButton severity="secondary" type="button" (click)="openLegal(policy.id)" [disabled]="busy()">Política de HF One</button>
+            @if (status.policyReceived) { <span>Recepción registrada</span> }
+          }
+          @if (status.notice; as current) {
+            <button pButton severity="secondary" type="button" (click)="openNotice(current.version)" [disabled]="busy()">Aviso del comercio</button>
+            @if (status.noticeReceived) { <span>Recepción registrada</span> }
+          } @else { <span>El comercio aún no ha publicado su aviso.</span> }
+          <a routerLink="/matriculacion">Matriculación contractual</a>
+        </div>
+      </section>
+      @if (visibleLegal(); as doc) {
+        <section>
+          <h2>Documentos de HF One · {{ doc.version }}</h2>
+          @if (doc.terms) { <h3>Términos</h3><div class="privacy-document">{{ doc.terms }}</div> }
+          @if (doc.processingAgreement) { <h3>Acuerdo de tratamiento</h3><div class="privacy-document">{{ doc.processingAgreement }}</div> }
+          <h3>Política de privacidad</h3><div class="privacy-document">{{ doc.policy }}</div>
+          @if (status.policy?.id === doc.id && !status.policyReceived) {
+            <div class="privacy-actions"><button pButton type="button" (click)="receive(doc.id, true)" [disabled]="busy()">Recibí la política</button>
+              <span>Constancia de recepción, no consentimiento.</span></div>
+          }
+        </section>
+      }
+      @if (visibleNotice(); as doc) {
+        <section>
+          <h2>Aviso del comercio · versión {{ doc.version }}</h2>
+          <div class="privacy-document">{{ doc.usersText }}</div>
+          @if (doc.buyersText; as text) { <h3>Compradores</h3><div class="privacy-document">{{ text }}</div> }
+          @if (status.notice?.version === doc.version && !status.noticeReceived) {
+            <div class="privacy-actions"><button pButton type="button" (click)="receive(doc.version, false)" [disabled]="busy()">Recibí el aviso</button>
+              <span>Constancia de recepción, no consentimiento.</span></div>
+          }
+        </section>
+      }
+      @if (status.canManage) {
+        <section>
+          <h2>Configuración de avisos</h2>
+          @if (!draft()) { <button pButton type="button" (click)="loadDraft()" [disabled]="busy()">Editar borrador</button> }
+          @if (buyerLink()) {
+            <label>Enlace vigente para compradores <input pInputText [value]="buyerLink()" readonly /></label>
+            <a [href]="buyerLink()" target="_blank" rel="noopener">Abrir aviso público</a>
+          }
+          @if (draft(); as currentDraft) {
+            <fieldset [disabled]="busy()">
+              <legend>Borrador</legend>
+              <div class="privacy-grid">
+                <label>Identidad pública del responsable<input pInputText maxlength="180" [(ngModel)]="currentDraft.fields.controllerName" (ngModelChange)="clearPreview()" /></label>
+                <label>Canal público de derechos<input pInputText maxlength="300" [(ngModel)]="currentDraft.fields.rightsContact" (ngModelChange)="clearPreview()" /></label>
+              </div>
+              <div class="privacy-grid">
+                @for (audience of audiences; track audience.id) {
+                  <fieldset>
+                    <legend>{{ audience.label }}</legend>
+                    <label>Finalidades
+                      <select multiple [ngModel]="selection()[audience.id]" (ngModelChange)="choose(currentDraft.fields, audience.id, $event)">
+                        @for (purpose of purposes; track purpose.id) { <option [value]="purpose.id">{{ purpose.label }}</option> }
+                      </select>
+                    </label>
+                    @for (row of currentDraft.fields.purposes; track row.audience + row.purpose) {
+                      @if (row.audience === audience.id) {
+                        <fieldset>
+                          <legend>{{ purposeLabel(row.purpose) }}</legend>
+                          <p>{{ suggest(row.purpose) }}</p>
+                          <label>Base aplicable<select [(ngModel)]="row.basis" (ngModelChange)="clearPreview()">
+                            <option value="">Seleccionar</option>
+                            @for (base of bases; track base[0]) { <option [value]="base[0]">{{ base[1] }}</option> }
+                          </select></label>
+                          <label>Criterio de conservación<textarea [(ngModel)]="row.retention" (ngModelChange)="clearPreview()" maxlength="500"></textarea></label>
+                        </fieldset>
+                      }
+                    }
+                    @for (entry of audienceFields; track entry.id) {
+                      <label>{{ entry.label }}<textarea [(ngModel)]="currentDraft.fields[audience.id][entry.id]"
+                        (ngModelChange)="clearPreview()" [maxlength]="entry.limit"></textarea></label>
+                    }
+                  </fieldset>
+                }
+              </div>
+              <div class="privacy-actions">
+                <button pButton type="button" severity="secondary" (click)="save(currentDraft)">Guardar borrador</button>
+                <button pButton type="button" (click)="review(currentDraft)">Vista previa</button>
+                <button pButton type="button" severity="secondary" (click)="loadDraft()">Recargar</button>
+              </div>
+              @if (preview(); as generated) {
+                <div class="privacy-grid">
+                  <div class="privacy-document">{{ generated.usersText }}</div>
+                  <div class="privacy-document">{{ generated.buyersText }}</div>
+                </div>
+                <label class="privacy-check"><input type="checkbox" [(ngModel)]="publishedConfirmed" />
+                  Confirmo las finalidades, bases, conservación y que el aviso para compradores solo contiene datos destinados a publicarse.
+                </label>
+                <button pButton type="button" [disabled]="!publishedConfirmed" (click)="publish(currentDraft, generated)">Publicar ambos avisos</button>
+              }
+            </fieldset>
+          }
+        </section>
+      }
+      <details>
+        <summary>Versiones publicadas del comercio</summary>
+        <ul class="privacy-list">
+          @for (item of history(); track item.version) {
+            <li><button pButton text type="button" [disabled]="busy()" (click)="openNotice(item.version)">
+              Versión {{ item.version }} · {{ item.publishedAt | date:'dd/MM/yyyy HH:mm' }}
+            </button></li>
+          } @empty { <li>Sin versiones en esta página.</li> }
+        </ul>
+        @if (hasMoreHistory) { <button pButton text type="button" (click)="loadHistory(historyCursor)">Versiones anteriores</button> }
+        @if (historyCursor) { <button pButton text type="button" (click)="loadHistory(0)">Más recientes</button> }
+      </details>
+      <details>
+        <summary>Constancias</summary>
+        @if (status.canReadEvidence) {
+          <label>Alcance<select [(ngModel)]="ownEvidence" [disabled]="busy()" (ngModelChange)="loadEvidence(1)">
+            <option [ngValue]="true">Mis constancias</option><option [ngValue]="false">Empresa</option></select></label>
+        }
+        <button pButton text type="button" (click)="loadEvidence(1)" [disabled]="busy()">Consultar constancias</button>
+        <ul class="privacy-list">
+          @for (row of evidence(); track $index) {
+            <li>{{ evidenceLabels[row.kind] }} · {{ row.username }} · {{ row.version }} · {{ row.recordedAt | date:'dd/MM/yyyy HH:mm' }}
+              <button pButton text type="button" (click)="identify(row)" [disabled]="busy()">Ver versión</button>
+            </li>
+          }
+        </ul>
+        @if (evidencePage > 1) { <button pButton text type="button" (click)="loadEvidence(evidencePage - 1)" [disabled]="busy()">Anterior</button> }
+        @if (evidence().length === 30) { <button pButton text type="button" (click)="loadEvidence(evidencePage + 1)" [disabled]="busy()">Siguiente</button> }
+      </details>
+    } @else if (!error()) { <p role="status">Cargando privacidad…</p> }
+  </section>

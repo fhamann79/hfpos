@@ -2,6 +2,10 @@
 
 ## Código y publicación
 
+[#193](https://github.com/fhamann79/hfpos/issues/193) autorizado para desarrollo
+R3 después de RC15, [sin integración ni publicación acreditada](PRIVACY_OPERATIONS.md).
+La activación real exige revisión jurídica de textos y autorización R4 propias.
+
 **RC15 publicada y desplegada como corrección de seguridad.**
 [`v0.1.0-rc.15`](https://github.com/fhamann79/hfpos/tree/v0.1.0-rc.15) apunta a
 `d5821ee47328802fbdebddebc36b037f6879604a`. Ver
