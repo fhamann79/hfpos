@@ -297,13 +297,6 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
             || (rep is null && initialAdmin && state!.InitialAdminPasswordVersion == candidate.SessionVersion))
             throw Error("PRIVACY_HANDOFF_ALREADY_COMPLETED", 409);
 
-        var otherUserId = state?.InitialAdminId;
-        if (otherUserId == candidate.Id)
-            otherUserId = await ActiveRepresentation(candidate.CompanyId).Where(x => x.UserId != candidate.Id)
-                .Select(x => (int?)x.UserId).SingleOrDefaultAsync();
-        await RequireDistinctCredentialAsync(candidate.CompanyId, otherUserId, request.NewPassword,
-            "PRIVACY_HANDOFF_CHOOSE_ANOTHER_PASSWORD");
-
         var user = await db.Users.SingleAsync(x => x.Id == candidate.Id && x.CompanyId == candidate.CompanyId);
         user.PasswordHash = newHash;
         user.SessionVersion = checked(user.SessionVersion + 1);
@@ -371,9 +364,6 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
             throw Error("PRIVACY_REISSUE_FIRST_ACTIVATION_ONLY", 409);
         if (Hasher.VerifyHashedPassword(user, user.PasswordHash, request.NewProvisionalPassword) != PasswordVerificationResult.Failed)
             throw Error("PRIVACY_REISSUE_PASSWORD_REUSED", 409);
-        var initialAdminId = await db.PrivacyTenants.Where(x => x.CompanyId == companyId).Select(x => x.InitialAdminId).SingleOrDefaultAsync();
-        await RequireDistinctCredentialAsync(companyId, initialAdminId == user.Id ? null : initialAdminId, request.NewProvisionalPassword);
-
         await RevokeAsync(rep, actor.UserId);
         user.PasswordHash = hash;
         user.SessionVersion = checked(user.SessionVersion + 1);
@@ -405,7 +395,6 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
             ?? throw Error("PRIVACY_REPRESENTATIVE_NOT_ELIGIBLE", 409);
         if (Hasher.VerifyHashedPassword(user, user.PasswordHash, request.NewProvisionalPassword) != PasswordVerificationResult.Failed)
             throw Error("PRIVACY_REISSUE_PASSWORD_REUSED", 409);
-        await RequireDistinctCredentialAsync(companyId, representativeId, request.NewProvisionalPassword);
         user.PasswordHash = Hasher.HashPassword(user, request.NewProvisionalPassword);
         user.SessionVersion = checked(user.SessionVersion + 1);
         state.InitialAdminPasswordVersion = null;
@@ -413,16 +402,6 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
             EventType = PlatformTenantEventType.InitialAdminCredentialReissued, Reason = reference, CreatedAt = clock.UtcNow });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
-    }
-
-    private async Task RequireDistinctCredentialAsync(int companyId, int? otherUserId, string password,
-        string errorCode = "PRIVACY_SEPARATE_IDENTITY_REQUIRED")
-    {
-        if (otherUserId is null) return;
-        var otherHash = await db.Users.Where(x => x.CompanyId == companyId && x.Id == otherUserId)
-            .Select(x => x.PasswordHash).SingleOrDefaultAsync();
-        if (otherHash is not null && Hasher.VerifyHashedPassword(Dummy, otherHash, password) != PasswordVerificationResult.Failed)
-            throw Error(errorCode, 409);
     }
 
     internal static Task<PrivacyLegalRelease?> CurrentAsync(PosDbContext db) =>

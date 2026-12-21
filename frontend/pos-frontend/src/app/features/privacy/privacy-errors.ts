@@ -5,7 +5,6 @@ export function privacyError(error: unknown): string {
     PRIVACY_ENROLLMENT_CREDENTIALS: 'No se pudo verificar el acceso de matriculación. Revisa el usuario, la contraseña y el paso elegido. Si persiste, contacta a Plataforma.',
     PRIVACY_CUSTODY_VERIFICATION_REQUIRED: 'Primero establece tu propia contraseña. Si ya lo hiciste, Plataforma debe confirmar la entrega antes de habilitar la revisión.',
     PRIVACY_HANDOFF_ALREADY_COMPLETED: 'Esta cuenta ya tiene su propia contraseña. Si eres representante, continúa en Revisar documentos.',
-    PRIVACY_HANDOFF_CHOOSE_ANOTHER_PASSWORD: 'Elige otra contraseña personal. No compartas tus credenciales.',
     PRIVACY_HANDOFF_REQUIRED: 'El representante aún debe establecer su contraseña propia.',
     PRIVACY_REISSUE_FIRST_ACTIVATION_ONLY: 'La reemisión solo está disponible antes de la primera activación.',
     PRIVACY_REISSUE_VERIFICATION_REQUIRED: 'Verifica la identidad y facultad antes de reemitir la contraseña.',

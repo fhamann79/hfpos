@@ -41,13 +41,17 @@ se trasladan a entornos reales.
    revisión; se aceptan los términos, sin inventar constancia de encargo.
    El resultado idempotente no reemite secretos ni modifica credenciales:
    el registro de aprovisionamiento guarda los datos de alta, no contraseñas
-   ni hashes.
+   ni hashes. Si son personas distintas, las dos contraseñas provisionales de
+   esa misma solicitud deben ser diferentes.
 2. **Representante: establecer contraseña y revisar.** Entregar cada
    contraseña provisional por un canal previamente verificado, a su
    destinatario, sin almacenarla en el expediente. En **Completar
    matriculación contractual**, la persona elige y confirma su contraseña
    nueva. Si las cuentas son distintas, el administrador también cambia la
-   suya, pero no tiene acceso a los documentos contractuales. El representante
+   suya, pero no tiene acceso a los documentos contractuales. Cada entrega se
+   verifica por separado. El cambio y la reemisión validan solo la credencial
+   de la cuenta afectada e invalidan solo su versión de sesión; el sistema no
+   compara contraseñas privadas entre cuentas. El representante
    revisa empresa, RUC, versión, vigencia y documentos completos descargables.
    La **aceptación contractual** y la **recepción de política** son acciones
    distintas; la segunda no es consentimiento. El servidor registra actor,

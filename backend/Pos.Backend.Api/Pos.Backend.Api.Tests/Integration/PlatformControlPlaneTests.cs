@@ -260,12 +260,14 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         }
     }
 
-    [Fact]
-    public async Task Privacy_separate_handoff_rejects_credentials_of_the_other_person_in_both_directions()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Privacy_separate_handoff_validates_and_changes_only_the_actors_credential(bool representativeFirst)
     {
         const string rep = "synthetic-separate-handoff-representative";
         const string repInitial = "synthetic-handoff-provisional-rep";
-        const string repPrivate = "synthetic-handoff-owned-rep";
+        const string privateChoice = "synthetic-handoff-common-choice";
         const string handoff = "/api/privacy/enrollment/handoff";
         var actor = await ActorAsync();
         var request = Request("privacy-separate-handoff", 19355) with
@@ -278,17 +280,44 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         using var platform = factory.CreateClient();
         using var enrollment = factory.CreateClient();
         platform.DefaultRequestHeaders.Authorization = new("Bearer", await LoginAsync(platform, "/api/platform/auth/login", actor.Username));
+        var representative = request.Representative!;
+        await ErrorAsync(await platform.PostAsJsonAsync("/api/platform/tenants", request with
+        {
+            Representative = representative with { Account = representative.Account! with { Password = request.InitialAdmin.Password } }
+        }), 400, "PRIVACY_SEPARATE_IDENTITY_REQUIRED");
         var created = await ReadSuccess<TenantProvisionResult>(await platform.PostAsJsonAsync("/api/platform/tenants", request));
-        await ErrorAsync(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(rep, repInitial + "x", Password, Password)),
+        await ErrorAsync(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(rep, repInitial + "x", privateChoice, privateChoice)),
             401, "PRIVACY_ENROLLMENT_CREDENTIALS");
-        await ErrorAsync(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(rep, repInitial, Password, Password)),
-            409, "PRIVACY_HANDOFF_CHOOSE_ANOTHER_PASSWORD");
-        CheckNoContent(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(rep, repInitial, repPrivate, repPrivate)));
-        await ErrorAsync(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(admin, Password, repPrivate, repPrivate)),
-            409, "PRIVACY_HANDOFF_CHOOSE_ANOTHER_PASSWORD");
-        CheckNoContent(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(admin, Password, OwnedPassword, OwnedPassword)));
+        await using var db = database.CreateDbContext();
+        var companyId = created.Tenant.Company.Id;
+        async Task<(string PasswordHash, long SessionVersion)> CredentialAsync(string username)
+        {
+            var user = await db.Users.Where(x => x.CompanyId == companyId && x.Username == username)
+                .Select(x => new { x.PasswordHash, x.SessionVersion }).SingleAsync();
+            return (user.PasswordHash, user.SessionVersion);
+        }
+        async Task HandoffAsync(string username, string currentPassword, string otherUsername)
+        {
+            var previous = await CredentialAsync(username);
+            var other = await CredentialAsync(otherUsername);
+            CheckNoContent(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(username, currentPassword, privateChoice, privateChoice)));
+            var updated = await CredentialAsync(username);
+            Assert.NotEqual(previous.PasswordHash, updated.PasswordHash);
+            Assert.Equal(previous.SessionVersion + 1, updated.SessionVersion);
+            Assert.Equal(other, await CredentialAsync(otherUsername));
+        }
+        if (representativeFirst)
+        {
+            await HandoffAsync(rep, repInitial, admin);
+            await HandoffAsync(admin, Password, rep);
+        }
+        else
+        {
+            await HandoffAsync(admin, Password, rep);
+            await HandoffAsync(rep, repInitial, admin);
+        }
         var state = await ReadSuccess<PrivacyPlatformStatus>(
-            await platform.GetAsync($"/api/platform/tenants/{created.Tenant.Company.Id}/privacy"));
+            await platform.GetAsync($"/api/platform/tenants/{companyId}/privacy"));
         Assert.True(state.InitialAdminPasswordReady);
         Assert.True(state.Representation?.HandoffComplete);
     }

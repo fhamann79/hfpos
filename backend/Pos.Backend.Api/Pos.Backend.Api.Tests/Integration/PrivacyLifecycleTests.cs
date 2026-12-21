@@ -27,34 +27,54 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task Separate_initial_admin_reissue_is_audited_and_does_not_change_the_representative()
+    public async Task Separate_account_reissues_are_audited_and_change_only_the_target_credential()
     {
-        const string replacement = "synthetic-admin-reissue-only-193";
+        const string admin = "admin-193";
+        const string rep = "rep-193";
         await using var db = database.CreateDbContext();
         var platform = await PlatformAsync(db);
         var legal = Legal(db, platform);
         var tenant = new PlatformTenantService(db, platform, Clock, new TenantAdministrationGuard(db), legal);
         var created = await tenant.ProvisionAsync(new(Guid.NewGuid(),
             new("Synthetic privacy", "9000000193001", "America/Guayaquil"), new("Matriz", "Synthetic avenue 193"),
-            new("Caja"), new("admin-193", "admin-193@test.local", Initial),
-            new(false, new("rep-193", "rep-193@test.local", PrivateSecond), "Synthetic authority", true)));
+            new("Caja"), new(admin, "admin-193@test.local", Initial),
+            new(false, new(rep, "rep-193@test.local", PrivateSecond), "Synthetic authority", true)));
         var company = created.Tenant.Company.Id;
-        var before = (await legal.StatusAsync(company, null)).Representation;
-        await legal.HandoffAsync(new("admin-193", Initial, Private, Private));
+        var before = Assert.IsType<PrivacyRepresentationStatus>((await legal.StatusAsync(company, null)).Representation);
+        var repCredential = await db.Users.Where(x => x.Id == before.UserId)
+            .Select(x => new { x.PasswordHash, x.SessionVersion }).SingleAsync();
+        await legal.HandoffAsync(new(admin, Initial, Private, Private));
         Assert.True((await legal.StatusAsync(company, null)).InitialAdminPasswordReady);
-        Assert.Equal("PRIVACY_SEPARATE_IDENTITY_REQUIRED", (await Assert.ThrowsAsync<PlatformException>(() =>
-            legal.ReissueInitialAdminAsync(company, new(PrivateSecond, "Synthetic administrator identity", true)))).Message);
-        await legal.ReissueInitialAdminAsync(company, new(replacement, "Synthetic administrator identity", true));
+        Assert.Equal("PRIVACY_REISSUE_PASSWORD_REUSED", (await Assert.ThrowsAsync<PlatformException>(() =>
+            legal.ReissueInitialAdminAsync(company, new(Private, "Synthetic administrator identity", true)))).Message);
+        await legal.ReissueInitialAdminAsync(company, new(PrivateSecond, "Synthetic administrator identity", true));
         var after = await legal.StatusAsync(company, null);
         Assert.Equal(before, after.Representation);
+        Assert.Equal(repCredential, await db.Users.Where(x => x.Id == before.UserId)
+            .Select(x => new { x.PasswordHash, x.SessionVersion }).SingleAsync());
         Assert.False(after.InitialAdminPasswordReady);
         Assert.Equal(401, (await Assert.ThrowsAsync<PlatformException>(() =>
-            legal.HandoffAsync(new("admin-193", Private, Initial, Initial)))).StatusCode);
-        await legal.HandoffAsync(new("admin-193", replacement, Private, Private));
+            legal.HandoffAsync(new(admin, Private, Initial, Initial)))).StatusCode);
+        await legal.HandoffAsync(new(admin, PrivateSecond, Private, Private));
         Assert.True((await legal.StatusAsync(company, null)).InitialAdminPasswordReady);
         var audit = Assert.Single(await db.PlatformTenantEvents
             .Where(e => e.CompanyId == company && e.EventType == PlatformTenantEventType.InitialAdminCredentialReissued).ToListAsync());
         Assert.Equal("Synthetic administrator identity", audit.Reason);
+
+        var adminCredential = await db.Users.Where(x => x.CompanyId == company && x.Username == admin)
+            .Select(x => new { x.PasswordHash, x.SessionVersion }).SingleAsync();
+        Assert.Equal("PRIVACY_REISSUE_PASSWORD_REUSED", (await Assert.ThrowsAsync<PlatformException>(() =>
+            legal.ReissueProvisionalAsync(company, before.Id, new(PrivateSecond, "Synthetic representative identity", true)))).Message);
+        await legal.ReissueProvisionalAsync(company, before.Id, new(Private, "Synthetic representative identity", true));
+        var replacement = await db.PrivacyRepresentations.AsNoTracking()
+            .SingleAsync(x => x.CompanyId == company && x.ReissuedFromId == before.Id);
+        Assert.Null(replacement.CustodyVerifiedAt);
+        Assert.Equal(repCredential.SessionVersion + 1, await db.Users.Where(x => x.Id == before.UserId)
+            .Select(x => x.SessionVersion).SingleAsync());
+        Assert.Equal(adminCredential, await db.Users.Where(x => x.CompanyId == company && x.Username == admin)
+            .Select(x => new { x.PasswordHash, x.SessionVersion }).SingleAsync());
+        Assert.Equal(401, (await Assert.ThrowsAsync<PlatformException>(() =>
+            legal.HandoffAsync(new(rep, PrivateSecond, Initial, Initial)))).StatusCode);
     }
 
     [Fact]
