@@ -158,7 +158,8 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
             409, "PRIVACY_CUSTODY_VERIFICATION_REQUIRED");
         await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff", new PrivacyHandoffRequest(rep, initial, owned, owned + "x")),
             400, "PASSWORD_POLICY_INVALID");
-        CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/handoff", new PrivacyHandoffRequest(rep, initial, owned, owned)));
+        Assert.True((await HandoffResultAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff",
+            new PrivacyHandoffRequest(rep, initial, owned, owned)))).ReviewDocuments);
         await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(rep, initial)),
             401, "PRIVACY_ENROLLMENT_CREDENTIALS");
         var review = await ReadSuccess<PrivacyEnrollmentReview>(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(rep, owned)));
@@ -179,7 +180,8 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         {
             await ErrorAsync(await platform.PostAsJsonAsync($"{route}/activate", new TenantLifecycleRequest("Synthetic first activation")),
                 409, "PRIVACY_INITIAL_ADMIN_PASSWORD_REQUIRED");
-            CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/handoff", new PrivacyHandoffRequest(admin, Password, OwnedPassword, OwnedPassword)));
+            Assert.False((await HandoffResultAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff",
+                new PrivacyHandoffRequest(admin, Password, OwnedPassword, OwnedPassword)))).ReviewDocuments);
             await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(admin, OwnedPassword)),
                 401, "PRIVACY_ENROLLMENT_CREDENTIALS");
         }
@@ -252,8 +254,8 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
             CheckNoContent(await platform.PutAsJsonAsync($"{privacy}/representation",
                 new PrivacyRepresentationInput(0, "Synthetic replacement authority", false, true,
                     ContractualAccount: new(newRepresentative, "replacement@test.local", repInitial))));
-            CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/handoff",
-                new PrivacyHandoffRequest(newRepresentative, repInitial, repPrivate, repPrivate)));
+            Assert.True((await HandoffResultAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff",
+                new PrivacyHandoffRequest(newRepresentative, repInitial, repPrivate, repPrivate)))).ReviewDocuments);
             await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(newRepresentative, repPrivate)),
                 409, "PRIVACY_CUSTODY_VERIFICATION_REQUIRED");
             Assert.True((await ReadSuccess<PlatformTenantDetailDto>(await platform.GetAsync(route))).Company.IsActive);
@@ -300,7 +302,10 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         {
             var previous = await CredentialAsync(username);
             var other = await CredentialAsync(otherUsername);
-            CheckNoContent(await enrollment.PostAsJsonAsync(handoff, new PrivacyHandoffRequest(username, currentPassword, privateChoice, privateChoice)));
+            var next = await HandoffResultAsync(await enrollment.PostAsJsonAsync(handoff,
+                new PrivacyHandoffRequest(username, currentPassword, privateChoice, privateChoice)));
+            Assert.Equal(username == rep, next.ReviewDocuments);
+            Assert.False(next.WaitForCustody);
             var updated = await CredentialAsync(username);
             Assert.NotEqual(previous.PasswordHash, updated.PasswordHash);
             Assert.Equal(previous.SessionVersion + 1, updated.SessionVersion);
@@ -363,7 +368,8 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         }
         async Task<PrivacyEnrollmentReview> HandoffAsync(int id, string initialPassword, string finalPassword)
         {
-            CheckNoContent(await enrollment.PostAsJsonAsync($"{limited}/handoff", new PrivacyHandoffRequest(username, initialPassword, finalPassword)));
+            Assert.True((await HandoffResultAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff",
+                new PrivacyHandoffRequest(username, initialPassword, finalPassword)))).ReviewDocuments);
             CheckNoContent(await platform.PutAsJsonAsync($"{privacyRoute}/representation/{id}/custody", new PrivacyCustodyInput("Synthetic custody", true)));
             return await ReadSuccess<PrivacyEnrollmentReview>(await enrollment.PostAsJsonAsync($"{limited}/review",
                 new PrivacyReviewRequest(username, finalPassword)));
@@ -1059,6 +1065,12 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(code, json.RootElement.GetProperty("error").GetString());
     }
+    private static async Task<PrivacyHandoffResult> HandoffResultAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<PrivacyHandoffResult>())!;
+    }
+
     private static void CheckNoContent(HttpResponseMessage response)
     {
         using (response) Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);

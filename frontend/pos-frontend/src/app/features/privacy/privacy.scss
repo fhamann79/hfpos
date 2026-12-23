@@ -24,6 +24,14 @@ textarea { min-block-size: 4rem; resize: vertical; }
 .privacy-error { color: var(--p-red-700, #9d2424); }
 .privacy-list { padding-inline-start: 1.25rem; }
 .privacy-list li { margin-block: .4rem; }
+.privacy-result { padding-block: 1rem; border-block: 2px solid #176340; }
+.privacy-checklist { padding-inline-start: 1.25rem; }
+.privacy-checklist li { margin-block: .75rem; }
+.privacy-checklist span { display: block; }
+.privacy-progress { display: flex; flex-wrap: wrap; gap: .5rem 1.8rem; padding-inline-start: 1.3rem; }
+.privacy-progress [aria-current="step"] { color: #176340; font-weight: 700; text-decoration: underline; }
+:host ::ng-deep .p-password { max-inline-size: 100%; margin-block: .25rem; }
+:host ::ng-deep .p-password-input { min-inline-size: 0; width: 100%; }
 
 :host ::ng-deep .p-button {
   white-space: normal;

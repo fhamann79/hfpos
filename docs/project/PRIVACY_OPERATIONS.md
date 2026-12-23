@@ -48,7 +48,10 @@ se trasladan a entornos reales.
    destinatario, sin almacenarla en el expediente. En **Completar
    matriculación contractual**, la persona elige y confirma su contraseña
    nueva. Si las cuentas son distintas, el administrador también cambia la
-   suya, pero no tiene acceso a los documentos contractuales. Cada entrega se
+   suya, pero no tiene acceso a los documentos contractuales. Tras guardar,
+   el resultado autenticado muestra al administrador que su parte está hecha
+   y que debe esperar activación; solo el representante continúa a documentos.
+   Cada entrega se
    verifica por separado. El cambio y la reemisión validan solo la credencial
    de la cuenta afectada e invalidan solo su versión de sesión; el sistema no
    compara contraseñas privadas entre cuentas. El representante
@@ -92,15 +95,27 @@ incorrecto de una representación no vigente. La causa histórica exacta no
 se puede inferir de esos registros, que correctamente no contienen secretos.
 El `409` correspondió al bloqueo previsto del flujo anterior.
 
+**Segunda validación de FERRETERÍA DEMO 208.** La entrega respondió `204`
+a las 17:25:20 UTC; revisar devolvió `401` desde las 17:25:32 y los nuevos
+intentos de entrega devolvieron `401` entre 17:26:26 y 17:36:04. Tras una
+reemisión, hubo una entrega exitosa a las 17:43:47 y activación a las 17:47:13.
+Es compatible con reutilizar una clave provisional ya consumida y dirigir al
+administrador no representante a revisión; los registros no identifican al
+actor del POST anónimo ni prueban la causa original exacta.
+
 ## Avisos del comercio, usuarios y compradores
 
 En **Privacidad**, `PRIVACY_NOTICE_MANAGE` permite publicar y
 `PRIVACY_EVIDENCE_READ` permite consultar las constancias de la propia empresa.
 El nombre comercial o razón social se propone a partir de la empresa;
-el canal público se introduce y confirma explícitamente. Completar por audiencia
+el canal público se introduce y confirma explícitamente. El asistente distingue
+datos del negocio, actividades con clientes, actividades con usuarios internos y
+revisión/publicación. Completar por audiencia
 las finalidades elegidas, base y conservación de cada una, categorías/origen,
 destinatarios, transferencias y demás información aplicable. Las sugerencias
 no son selecciones automáticas, un plazo universal ni asesoría individual.
+La respuesta sobre transferencias es explícita; un sí requiere países y medidas.
+La información complementaria solo es obligatoria para una actividad particular.
 En particular, no se aplica un período tributario a datos ajenos al comprobante.
 
 Guardar, previsualizar usuarios y compradores, comprobar que el segmento

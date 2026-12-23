@@ -21,6 +21,11 @@ Respetar la ubicacion y convenciones del area real; el frontend no vive exclusiv
 - Componentes delgados, sin logica de negocio pesada ni HTTP directo. Usar servicios del feature/modulo o core segun ownership.
 - Tipado estricto: no usar `any`; preservar contratos API, estados loading/error/empty y manejo de respuestas obsoletas cuando corresponda.
 - Usar PrimeNG/PrimeIcons y patrones visuales existentes; layouts legibles y responsive, sin refactors cosmeticos fuera de scope.
+- Cada pantalla debe ser autoexplicativa y coherente con HF One: lenguaje cotidiano,
+  jerarquia visual, indicaciones en contexto, prevencion de errores y una siguiente
+  accion evidente. En recorridos por roles, indica quien debe actuar y no muestres
+  tareas que no corresponden a su cuenta. Verifica en navegador los estados relevantes
+  (vacio, pendiente, error, exito y variantes por permiso) antes de pedir aceptacion.
 - Base API mediante `environment.apiUrl`; no hardcodear endpoints alternativos ni introducir secretos en environments/bundles.
 - Preservar interceptor JWT, guards, permisos y stores existentes, incluidos limites tenant/plataforma y revocacion de sesion.
 - Los guards/botones no sustituyen autorizacion backend. No cambiar auth/permisos incidentalmente.

@@ -24,9 +24,10 @@
         <td><p-tag [value]="tenant.isActive ? 'Activo' : tenant.firstActivationPending ? 'Activación pendiente' : 'Suspendido'" [severity]="tenant.isActive ? 'success' : 'warn'" /></td>
         <td>{{ tenant.createdAt | date:'dd/MM/yyyy HH:mm' }}</td><td class="actions"><div>
           <p-button label="Detalle" icon="pi pi-eye" severity="secondary" [text]="true" (onClick)="openDetail(tenant)" />
-          <a [routerLink]="['/platform/tenants', tenant.id, 'privacy']">Privacidad</a>
-          <p-button [label]="tenant.isActive ? 'Suspender' : tenant.firstActivationPending ? 'Activar' : 'Reactivar'" [icon]="tenant.isActive ? 'pi pi-pause' : 'pi pi-play'"
+          <a [routerLink]="['/platform/tenants', tenant.id, 'privacy']">{{ tenant.firstActivationPending ? 'Continuar matrícula' : 'Privacidad' }}</a>
+          @if (!tenant.firstActivationPending) { <p-button [label]="tenant.isActive ? 'Suspender' : 'Reactivar'" [icon]="tenant.isActive ? 'pi pi-pause' : 'pi pi-play'"
             [severity]="tenant.isActive ? 'warn' : 'success'" [text]="true" (onClick)="openLifecycle(tenant, !tenant.isActive)" />
+          }
         </div></td>
       </tr></ng-template>
       <ng-template #emptymessage><tr><td colspan="7" class="empty">No hay empresas para estos filtros.</td></tr></ng-template>
@@ -51,7 +52,11 @@
       <h3>Administrador inicial</h3>
       <label><span>Usuario</span><input pInputText formControlName="username" maxlength="100" autocomplete="off" /></label>
       <label><span>Email</span><input pInputText formControlName="email" type="email" maxlength="320" autocomplete="off" /></label>
-      <label class="wide"><span>Contraseña inicial</span><input pInputText formControlName="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" /></label>
+      <div class="wide"><label for="platform-admin-provisional">Contraseña provisional del administrador (12 a 256 caracteres)</label>
+        <p-password inputId="platform-admin-provisional" formControlName="password" [feedback]="false" [toggleMask]="true" [maxlength]="256" autocomplete="new-password" />
+        <label for="platform-admin-repeat">Repite la contraseña provisional del administrador</label>
+        <p-password inputId="platform-admin-repeat" formControlName="passwordConfirmation" [feedback]="false" [toggleMask]="true" [maxlength]="256" autocomplete="new-password" />
+      </div>
       <h3>Representante autorizado</h3>
       <label class="wide"><span>¿El administrador inicial está facultado para contratar HF One en nombre de la empresa?</span>
         <select class="p-inputtext" formControlName="representativeMode">
@@ -62,9 +67,11 @@
       @if (form.controls.representativeMode.value === 'separate') {
         <label><span>Usuario del representante contractual</span><input pInputText formControlName="representativeUsername" maxlength="100" /></label>
         <label><span>Correo del representante</span><input pInputText formControlName="representativeEmail" type="email" maxlength="320" /></label>
-        <label class="wide"><span>Contraseña provisional del representante</span>
-          <input pInputText formControlName="representativePassword" type="password" minlength="12" maxlength="256" autocomplete="new-password" />
-        </label>
+        <div class="wide"><label for="platform-rep-provisional">Contraseña provisional del representante (12 a 256 caracteres)</label>
+          <p-password inputId="platform-rep-provisional" formControlName="representativePassword" [feedback]="false" [toggleMask]="true" [maxlength]="256" autocomplete="new-password" />
+          <label for="platform-rep-repeat">Repite la contraseña provisional del representante</label>
+          <p-password inputId="platform-rep-repeat" formControlName="representativePasswordConfirmation" [feedback]="false" [toggleMask]="true" [maxlength]="256" autocomplete="new-password" />
+        </div>
       }
       <label class="wide"><span>Referencia del respaldo de identidad y facultad</span><input pInputText formControlName="representationReference" maxlength="240" /></label>
       <label class="wide"><span>Documentos aplicables</span><select class="p-inputtext" formControlName="regime">
@@ -101,7 +108,7 @@
     <div class="detail-heading"><h2>{{ tenant.company.name }}</h2><p-tag [value]="tenant.company.isActive ? 'Activo' : tenant.company.firstActivationPending ? 'Activación pendiente' : 'Suspendido'" [severity]="tenant.company.isActive ? 'success' : 'warn'" /></div>
     <div class="dialog-actions">
       @if (tenant.company.firstActivationPending) { <span>2 de 3 · Entrega las credenciales por separado a cada persona verificada.</span> }
-      <a pButton [routerLink]="['/platform/tenants', tenant.company.id, 'privacy']">Matrícula y privacidad</a>
+      <a pButton [routerLink]="['/platform/tenants', tenant.company.id, 'privacy']">{{ tenant.company.firstActivationPending ? 'Continuar matrícula' : 'Matrícula y privacidad' }}</a>
     </div>
     <dl class="detail-facts"><div><dt>RUC</dt><dd>{{ tenant.company.ruc }}</dd></div><div><dt>Zona horaria</dt><dd>{{ tenant.company.timeZoneId }}</dd></div>
       <div><dt>Creación</dt><dd>{{ tenant.company.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>

@@ -50,30 +50,41 @@
           }
           @if (draft(); as currentDraft) {
             <fieldset [disabled]="busy()">
-              <legend>Borrador</legend>
-              <div class="privacy-grid">
-                <label>Identidad pública del responsable<input pInputText maxlength="180" [(ngModel)]="currentDraft.fields.controllerName" (ngModelChange)="clearPreview()" /></label>
-                <label>Canal público de derechos<input pInputText maxlength="300" [(ngModel)]="currentDraft.fields.rightsContact" (ngModelChange)="clearPreview()" /></label>
-              </div>
-              <div class="privacy-grid">
+              <legend>Preparar el aviso</legend>
+              <ol class="privacy-progress" aria-label="Etapas del aviso">
+                @for (title of steps; track title; let i = $index) {
+                  <li [attr.aria-current]="i === step ? 'step' : null">{{ title }}</li>
+                }
+              </ol>
+              <h3 #stepHeading tabindex="-1" data-testid="privacy-wizard-step">{{ step + 1 }} de 4 · {{ steps[step] }}</h3>
+              @if (step === 0) {
+                <div class="privacy-grid">
+                  <label>Nombre del negocio en el aviso<input pInputText required maxlength="180" [(ngModel)]="currentDraft.fields.controllerName" (ngModelChange)="clearPreview()" /></label>
+                  <label>¿Dónde pueden pedir ayuda con sus datos?<input pInputText required maxlength="300" [(ngModel)]="currentDraft.fields.rightsContact" (ngModelChange)="clearPreview()" /></label>
+                </div>
+              }
                 @for (audience of audiences; track audience.id) {
+                  @if (step === (audience.id === 'buyers' ? 1 : 2)) {
                   <fieldset>
-                    <legend>{{ audience.label }}</legend>
-                    <label>Finalidades
-                      <select multiple [ngModel]="selection()[audience.id]" (ngModelChange)="choose(currentDraft.fields, audience.id, $event)">
-                        @for (purpose of purposes; track purpose.id) { <option [value]="purpose.id">{{ purpose.label }}</option> }
-                      </select>
-                    </label>
+                    <legend>¿Para qué usas los datos de {{ audience.id === 'buyers' ? 'tus clientes' : 'tus usuarios internos' }}?</legend>
+                    @for (purpose of purposes; track purpose.id) {
+                      <label class="privacy-check"><input type="checkbox" #choice
+                        [checked]="selection()[audience.id].includes(purpose.id)"
+                        (change)="toggle(currentDraft.fields, audience.id, purpose.id, choice.checked)" /> {{ purpose.label }}</label>
+                    }
                     @for (row of currentDraft.fields.purposes; track row.audience + row.purpose) {
                       @if (row.audience === audience.id) {
                         <fieldset>
                           <legend>{{ purposeLabel(row.purpose) }}</legend>
                           <p>{{ suggest(row.purpose) }}</p>
-                          <label>Base aplicable<select [(ngModel)]="row.basis" (ngModelChange)="clearPreview()">
+                          <label>¿Qué justifica este uso?<select [(ngModel)]="row.basis" (ngModelChange)="clearPreview()">
                             <option value="">Seleccionar</option>
                             @for (base of bases; track base[0]) { <option [value]="base[0]">{{ base[1] }}</option> }
                           </select></label>
-                          <label>Criterio de conservación<textarea [(ngModel)]="row.retention" (ngModelChange)="clearPreview()" maxlength="500"></textarea></label>
+                          <label>¿Hasta cuándo necesitas estos datos?<textarea [(ngModel)]="row.retention" (ngModelChange)="clearPreview()" maxlength="500"></textarea></label>
+                          @if (retentionExample(row.purpose); as example) {
+                            <button pButton outlined type="button" (click)="row.retention = example; clearPreview()">Usar si aplica: {{ example }}</button>
+                          }
                         </fieldset>
                       }
                     }
@@ -81,18 +92,44 @@
                       <label>{{ entry.label }}<textarea [(ngModel)]="currentDraft.fields[audience.id][entry.id]"
                         (ngModelChange)="clearPreview()" [maxlength]="entry.limit"></textarea></label>
                     }
+                    <label>¿Envías o permites acceder a estos datos desde otro país?
+                      <select [ngModel]="transfer[audience.id]" (ngModelChange)="chooseTransfer(currentDraft.fields, audience.id, $event)">
+                        <option value="">Seleccionar</option>
+                        <option value="no">No</option>
+                        <option value="yes">Sí</option>
+                      </select>
+                    </label>
+                    @if (transfer[audience.id] === 'yes') {
+                      <label>Países y medidas de protección
+                        <textarea [(ngModel)]="currentDraft.fields[audience.id].transfers" (ngModelChange)="clearPreview()" maxlength="1000"></textarea>
+                      </label>
+                    }
+                    @if (selection()[audience.id].includes('other')) {
+                      <label>Describe la otra actividad
+                        <textarea [(ngModel)]="currentDraft.fields[audience.id].otherInformation" (ngModelChange)="clearPreview()" maxlength="2200"></textarea>
+                      </label>
+                    } @else {
+                    <details>
+                      <summary>Opciones avanzadas</summary>
+                      <label>Información complementaria (opcional)
+                        <textarea [(ngModel)]="currentDraft.fields[audience.id].otherInformation"
+                          (ngModelChange)="clearPreview()" maxlength="2200"></textarea>
+                      </label>
+                    </details>
+                    }
                   </fieldset>
+                  }
                 }
-              </div>
               <div class="privacy-actions">
-                <button pButton type="button" severity="secondary" (click)="save(currentDraft)">Guardar borrador</button>
-                <button pButton type="button" (click)="review(currentDraft)">Vista previa</button>
-                <button pButton type="button" severity="secondary" (click)="loadDraft()">Recargar</button>
+                @if (step > 0) { <button pButton outlined type="button" (click)="goToStep(step - 1)">Atrás</button> }
+                @if (step < 3) { <button pButton type="button" data-testid="privacy-wizard-next" (click)="nextStep(currentDraft)">Continuar</button> }
+                @else { <button pButton type="button" [outlined]="!!preview()" (click)="review(currentDraft)">Vista previa</button> }
+                <button pButton outlined type="button" (click)="save(currentDraft)">Guardar borrador</button>
               </div>
               @if (preview(); as generated) {
                 <div class="privacy-grid">
-                  <div class="privacy-document">{{ generated.usersText }}</div>
-                  <div class="privacy-document">{{ generated.buyersText }}</div>
+                  <section><h4>Para usuarios internos</h4><div class="privacy-document">{{ generated.usersText }}</div></section>
+                  <section><h4>Para clientes</h4><div class="privacy-document">{{ generated.buyersText }}</div></section>
                 </div>
                 <label class="privacy-check"><input type="checkbox" [(ngModel)]="publishedConfirmed" />
                   Confirmo las finalidades, bases, conservación y que el aviso para compradores solo contiene datos destinados a publicarse.

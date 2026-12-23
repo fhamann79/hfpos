@@ -52,7 +52,8 @@ describe('Platform tenant workflows', () => {
   }
   function validForm() {
     component.openProvision(); component.form.patchValue({ name: tenant.name, ruc: tenant.ruc, username: 'synthetic-admin',
-      email: 'synthetic@test.local', password: 'synthetic-password-only', address: 'Synthetic address 123',
+      email: 'synthetic@test.local', password: 'synthetic-password-only', passwordConfirmation: 'synthetic-password-only',
+      address: 'Synthetic address 123',
       representativeMode: 'admin', representationVerified: true, representationReference: 'LAB-193' });
   }
   it('initial load, filters and pagination send only one server-side page', () => {
@@ -81,7 +82,9 @@ describe('Platform tenant workflows', () => {
       validForm(); api.provision.mockReturnValue(throwError(() => failure)); component.provision();
       const initial = api.provision.mock.calls[0][0].requestId;
       const changed = field === 'ruc' ? '1790000000002' : field === 'email' ? 'changed@test.local' : component.form.controls[field].value + '-changed';
-      component.form.controls[field].setValue(changed); component.provision();
+      component.form.controls[field].setValue(changed);
+      if (field === 'password') component.form.controls.passwordConfirmation.setValue(changed);
+      component.provision();
       expect(api.provision.mock.calls[1][0].requestId).not.toBe(initial);
     });
   it('success clears password, closes dialog, refreshes list and opens created tenant', () => {
@@ -93,7 +96,8 @@ describe('Platform tenant workflows', () => {
   it('reports a replay without issuing new credentials or claiming a new tenant', () => {
     validForm();
     component.form.patchValue({ representativeMode: 'separate', representativeUsername: 'synthetic-rep',
-      representativeEmail: 'rep@test.local', representativePassword: 'synthetic-rep-provisional' });
+      representativeEmail: 'rep@test.local', representativePassword: 'synthetic-rep-provisional',
+      representativePasswordConfirmation: 'synthetic-rep-provisional' });
     api.provision.mockReturnValue(of({ tenant: detail, wasAlreadyProcessed: true }));
     component.provision();
     expect(component.notice()).toContain('ya estaba procesada');
@@ -111,7 +115,7 @@ describe('Platform tenant workflows', () => {
     component.provision();
     expect(api.provision).not.toHaveBeenCalled();
     component.form.patchValue({ representativeUsername: 'synthetic-rep', representativeEmail: 'rep@test.local',
-      representativePassword: 'synthetic-rep-provisional' });
+      representativePassword: 'synthetic-rep-provisional', representativePasswordConfirmation: 'synthetic-rep-provisional' });
     component.provision();
     expect(api.provision.mock.calls[0][0].representative).toMatchObject({
       usesInitialAdmin: false, account: { username: 'synthetic-rep' }, reference: 'LAB-193', verified: true,
@@ -415,7 +419,8 @@ describe('Platform tenant workflows', () => {
     const fixture = TestBed.createComponent(PlatformTenants);
     fixture.componentInstance.openProvision(); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Empresas'); expect(fixture.nativeElement.textContent).toContain('Synthetic Tenant');
-    expect(document.querySelector('input[formControlName="password"]')?.getAttribute('type')).toBe('password');
+    expect(document.querySelector('input#platform-admin-provisional')?.getAttribute('type')).toBe('password');
+    expect(document.querySelector('input#platform-admin-repeat')).not.toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Ventas recientes');
     fixture.destroy();
   });

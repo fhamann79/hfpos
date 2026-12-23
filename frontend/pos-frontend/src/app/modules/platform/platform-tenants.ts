@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { PasswordModule } from 'primeng/password';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule, TableLazyLoadEvent } from 'primeng/table';
@@ -23,7 +24,7 @@ type TenantReadScope = 'list' | 'detail' | 'events';
 @Component({
   selector: 'app-platform-tenants', standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ButtonModule, DialogModule,
-    InputTextModule, MessageModule, SelectModule, TableModule, TagModule],
+    InputTextModule, MessageModule, SelectModule, TableModule, TagModule, PasswordModule],
   templateUrl: './platform-tenants.html', styleUrl: './platform-tenants.scss',
 })
 export class PlatformTenants implements OnInit, OnDestroy {
@@ -70,8 +71,9 @@ export class PlatformTenants implements OnInit, OnDestroy {
     emissionPointCode: ['001', [Validators.required, Validators.pattern(/^(?!000)[0-9]{3}$/)]],
     username: ['', [Validators.required, Validators.maxLength(100)]], email: ['', [Validators.required, Validators.email, Validators.maxLength(320)]],
     password: ['', NEW_PASSWORD_VALIDATORS],
+    passwordConfirmation: [''],
     representativeMode: [''],
-    representativeUsername: [''], representativeEmail: [''], representativePassword: [''],
+    representativeUsername: [''], representativeEmail: [''], representativePassword: [''], representativePasswordConfirmation: [''],
     representationReference: [''], representationVerified: [false], regime: ['standard'], dpaExemptionReference: [''],
   });
   constructor() {
@@ -102,7 +104,9 @@ export class PlatformTenants implements OnInit, OnDestroy {
   closeProvision() {
     if (!this.saving()) {
       this.form.controls.password.reset('');
+      this.form.controls.passwordConfirmation.reset('');
       this.form.controls.representativePassword.reset('');
+      this.form.controls.representativePasswordConfirmation.reset('');
       this.requestId = null;
     }
   }
@@ -110,6 +114,11 @@ export class PlatformTenants implements OnInit, OnDestroy {
     if (this.saving()) return;
     if (this.form.invalid) { this.form.markAllAsTouched(); this.setError('Revisa los campos requeridos, RUC, email y contrase\u00f1a (m\u00ednimo 12 caracteres).'); return; }
     const value = this.form.getRawValue();
+    if (value.password !== value.passwordConfirmation
+      || (value.representativeMode === 'separate' && value.representativePassword !== value.representativePasswordConfirmation)) {
+      this.setError('Las contraseñas y su confirmación deben coincidir para cada cuenta.');
+      return;
+    }
     if (!value.representativeMode || !value.representationVerified || !value.representationReference.trim()
       || (value.regime === 'noDpa' && !value.dpaExemptionReference.trim())
       || (value.representativeMode === 'separate' && (!value.representativeUsername.trim()
@@ -131,7 +140,9 @@ export class PlatformTenants implements OnInit, OnDestroy {
     this.api.provision({ ...draft, requestId: this.requestId }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: result => {
         this.form.controls.password.reset('');
+        this.form.controls.passwordConfirmation.reset('');
         this.form.controls.representativePassword.reset('');
+        this.form.controls.representativePasswordConfirmation.reset('');
         this.requestId = null; this.provisionVisible = false;
         this.notice.set(result.wasAlreadyProcessed
           ? `La solicitud de ${result.tenant.company.name} ya estaba procesada. No se generaron ni cambiaron contraseñas.`

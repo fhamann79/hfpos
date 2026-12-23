@@ -165,11 +165,13 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         Assert.Empty(blank.Fields.Purposes);
         Assert.Equal("", blank.Fields.RightsContact);
 
-        var input = new PrivacyDraftInput(null, Fields());
+        var fields = Fields();
+        var input = new PrivacyDraftInput(null, fields with { Buyers = fields.Buyers with { OtherInformation = "" } });
         var draft = await tenant.SaveDraftAsync(input);
         Assert.Null(await tenant.PublicIdAsync());
         var preview = await tenant.PreviewAsync(draft.Fields);
         Assert.DoesNotContain("users only", preview.BuyersText);
+        Assert.DoesNotContain("Información complementaria:", preview.BuyersText);
         var request = new PrivacyPublishInput(draft.Revision!.Value, preview.Hash, true);
         async Task<PrivacyPublishedNotice> PublishAsync()
         {

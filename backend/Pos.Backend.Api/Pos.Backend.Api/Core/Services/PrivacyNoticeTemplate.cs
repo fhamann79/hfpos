@@ -56,9 +56,10 @@ public static class PrivacyNoticeTemplate
                 .AppendLine($"Transferencias, países y garantías, si aplican: {Required(input.Transfers, 1000)}")
                 .AppendLine()
                 .AppendLine("Puedes dirigirte al responsable para ejercer tus derechos de acceso, rectificación, actualización, eliminación, oposición, suspensión y portabilidad, cuando correspondan, y presentar un reclamo ante la autoridad de protección de datos.")
-                .AppendLine("Si el tratamiento se basa en consentimiento, puedes retirarlo por el canal indicado. Este aviso no solicita consentimiento.")
-                .AppendLine()
-                .AppendLine($"Información complementaria: {Required(input.OtherInformation, 2200)}");
+                .AppendLine("Si el tratamiento se basa en consentimiento, puedes retirarlo por el canal indicado. Este aviso no solicita consentimiento.");
+            if (!string.IsNullOrWhiteSpace(input.OtherInformation)
+                || fields.Purposes.Any(p => p.Audience == audience && p.Purpose == "other"))
+                sb.AppendLine().AppendLine($"Información complementaria: {Required(input.OtherInformation, 2200)}");
             return sb.ToString().Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd();
         }
 

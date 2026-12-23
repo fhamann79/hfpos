@@ -21,11 +21,7 @@ public sealed class PrivacyEnrollmentController(PrivacyLegalService legal) : Con
     public Task<PrivacyEnrollmentReview> Review(PrivacyReviewRequest request) => legal.ReviewAsync(request);
 
     [HttpPost("handoff")]
-    public async Task<IActionResult> Handoff(PrivacyHandoffRequest request)
-    {
-        await legal.HandoffAsync(request);
-        return NoContent();
-    }
+    public Task<PrivacyHandoffResult> Handoff(PrivacyHandoffRequest request) => legal.HandoffAsync(request);
 
     [HttpPost("confirm")]
     public async Task<IActionResult> Confirm(PrivacyEnrollmentConfirmation request)

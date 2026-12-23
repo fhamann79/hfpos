@@ -18,7 +18,7 @@ describe('limited privacy enrollment', () => {
   let component: PrivacyEnrollment;
   let api: { handoff: ReturnType<typeof vi.fn>; review: ReturnType<typeof vi.fn>; confirm: ReturnType<typeof vi.fn> };
   beforeEach(() => {
-    api = { handoff: vi.fn(() => of(undefined)), review: vi.fn(() => of(review)), confirm: vi.fn(() => of(undefined)) };
+    api = { handoff: vi.fn(() => of({ reviewDocuments: false, waitForCustody: false })), review: vi.fn(() => of(review)), confirm: vi.fn(() => of(undefined)) };
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: PrivacyApi, useValue: api }] });
     component = TestBed.runInInjectionContext(() => new PrivacyEnrollment());
   });
@@ -38,7 +38,22 @@ describe('limited privacy enrollment', () => {
     expect(component.password).toBe('');
     expect(component.newPassword).toBe('');
     expect(component.review()).toBeNull();
+    expect(component.nextAction()).toBe('admin');
+    expect(api.review).not.toHaveBeenCalled();
     expect(api.confirm).not.toHaveBeenCalled();
+  });
+
+  it('routes the representative to custody and then to review without retaining passwords', () => {
+    api.handoff.mockReturnValue(of({ reviewDocuments: true, waitForCustody: true }));
+    component.username = 'synthetic-representative';
+    component.password = 'synthetic-provisional';
+    component.newPassword = component.newPasswordConfirmation = 'synthetic-personal';
+    component.submit();
+    expect(component.nextAction()).toBe('custody');
+    expect(component.password).toBe('');
+    component.switchMode();
+    expect(component.handoff).toBe(false);
+    expect(api.review).not.toHaveBeenCalled();
   });
 
   it('binds confirmation to the reviewed actor and never treats policy receipt as contract acceptance', () => {

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -13,15 +13,18 @@ import {
 import { privacyError } from './privacy-errors';
 
 const purposes = [
-  { id: 'accounts', label: 'Cuentas y acceso', hint: 'Evalúa ejecución contractual. Distingue la cuenta activa de respaldos y reclamaciones justificadas.' },
-  { id: 'security', label: 'Seguridad y trazabilidad', hint: 'Evalúa interés legítimo documentado. Define la ventana necesaria para detectar e investigar incidentes.' },
-  { id: 'sale', label: 'Compras y entregas', hint: 'Evalúa ejecución contractual. Distingue la ejecución, la gestión de reclamos y obligaciones legales que apliquen.' },
-  { id: 'invoice', label: 'Facturación', hint: 'Evalúa obligación legal. El mínimo de siete años aplica a comprobantes alcanzados, no a todos los datos de clientes. Verifica el plazo y ámbito aplicables.' },
-  { id: 'other', label: 'Otra finalidad', hint: 'Describe la finalidad y justifica la base y el criterio de conservación.' },
+  { id: 'accounts', label: 'Crear cuentas y permitir el acceso', hint: 'Ejemplo: dar acceso a alguien mientras su cuenta está activa.',
+    retention: 'Mientras la cuenta esté activa.' },
+  { id: 'security', label: 'Proteger el acceso y resolver incidentes', hint: 'Define cuánto tiempo necesitas los registros para detectar e investigar incidentes.', retention: '' },
+  { id: 'sale', label: 'Atender compras y entregas', hint: 'Ejemplo: usar el contacto para coordinar una entrega que pidió el cliente.',
+    retention: 'Hasta completar la entrega solicitada.' },
+  { id: 'invoice', label: 'Emitir facturas', hint: 'Confirma el plazo aplicable a los comprobantes de tu negocio. No lo apliques a todos los datos de clientes.', retention: '' },
+  { id: 'other', label: 'Otra actividad', hint: 'Describe el uso concreto en Información complementaria.', retention: '' },
 ];
 const bases = [
-  ['contract', 'Ejecución contractual o medidas precontractuales'], ['law', 'Obligación legal'],
-  ['interest', 'Interés legítimo documentado'], ['consent', 'Consentimiento específico obtenido por separado'],
+  ['contract', 'Cumplir un acuerdo o atender un pedido previo'], ['law', 'Cumplir una obligación que establece la ley'],
+  ['interest', 'Proteger un interés del negocio que ya evalué y documenté'],
+  ['consent', 'La persona ya dio su permiso para este uso por separado'],
   ['order', 'Orden judicial'], ['public', 'Misión de interés público o potestad pública'],
   ['vital', 'Intereses vitales'], ['source', 'Fuente accesible al público conforme a la ley'],
 ];
@@ -29,6 +32,7 @@ const evidenceLabels: Record<string, string> = {
   NoticeReceived: 'Recepción del aviso del comercio', PolicyReceived: 'Recepción de la política de HF One',
   DpaAccepted: 'Aceptación del acuerdo de tratamiento', TermsAccepted: 'Aceptación de términos',
 };
+const noTransfers = 'No realizamos transferencias internacionales de estos datos.';
 
 @Component({
   standalone: true, imports: [DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule],
@@ -56,11 +60,13 @@ export class PrivacyPage implements OnInit {
     { id: 'users', label: 'Usuarios' }, { id: 'buyers', label: 'Compradores (público)' },
   ] as const;
   readonly audienceFields: { id: keyof PrivacyAudience; label: string; limit: number }[] = [
-    { id: 'collection', label: 'Datos, origen y forma de obtención', limit: 1000 },
-    { id: 'recipients', label: 'Destinatarios o categorías', limit: 1000 },
-    { id: 'transfers', label: 'Transferencias, lugares y garantías', limit: 1000 },
-    { id: 'otherInformation', label: 'Información complementaria', limit: 2200 },
+    { id: 'collection', label: '¿Qué datos recoges y cómo llegan a tu negocio?', limit: 1000 },
+    { id: 'recipients', label: '¿Con quién compartes esos datos?', limit: 1000 },
   ];
+  readonly steps = ['Datos del negocio', 'Actividades con clientes', 'Actividades con usuarios internos', 'Revisión y publicación'];
+  transfer = { buyers: '', users: '' };
+  readonly stepHeading = viewChild<ElementRef<HTMLHeadingElement>>('stepHeading');
+  step = 0;
   publishedConfirmed = false;
   ownEvidence = true;
   evidencePage = 1;
@@ -74,7 +80,7 @@ export class PrivacyPage implements OnInit {
     });
   }
   loadDraft() {
-    this.run(this.api.draft(), result => this.setDraft(result));
+    this.run(this.api.draft(), result => { this.setDraft(result); this.goToStep(0); });
     this.api.link().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: value => this.setLink(value.publicId), error: (error: unknown) => this.error.set(privacyError(error)),
     });
@@ -87,6 +93,15 @@ export class PrivacyPage implements OnInit {
       buyers: draft.fields.purposes.filter(row => row.audience === 'buyers').map(row => row.purpose),
     });
     this.draft.set(draft);
+    for (const id of ['buyers', 'users'] as const) {
+      const value = draft.fields[id].transfers.trim();
+      this.transfer[id] = !value ? '' : value === noTransfers ? 'no' : 'yes';
+    }
+  }
+  chooseTransfer(fields: PrivacyFields, audience: 'buyers' | 'users', choice: string) {
+    this.transfer[audience] = choice;
+    fields[audience].transfers = choice === 'no' ? noTransfers : '';
+    this.clearPreview();
   }
   choose(fields: PrivacyFields, audience: 'users' | 'buyers', ids: string[]) {
     this.selection.update(selection => ({ ...selection, [audience]: ids }));
@@ -96,7 +111,33 @@ export class PrivacyPage implements OnInit {
     this.clearPreview();
   }
   suggest(purpose: string) { return this.purposes.find(item => item.id === purpose)?.hint ?? ''; }
+  toggle(fields: PrivacyFields, audience: 'buyers' | 'users', purpose: string, selected: boolean) {
+    const current = this.selection()[audience];
+    this.choose(fields, audience, selected ? [...new Set([...current, purpose])] : current.filter(id => id !== purpose));
+  }
+  nextStep(input: PrivacyDraft) {
+    const fields = input.fields;
+    this.error.set('');
+    if (this.step === 0 && (!fields.controllerName.trim() || !fields.rightsContact.trim())) {
+      this.error.set('Completa el nombre del negocio y el canal de contacto antes de continuar.');
+    } else if (this.step === 1 || this.step === 2) {
+      const audience = this.step === 1 ? 'buyers' : 'users';
+      const rows = fields.purposes.filter(row => row.audience === audience);
+      const item = fields[audience];
+      if (!rows.length || rows.some(row => !row.basis || !row.retention.trim()) || !item.collection.trim()
+        || !item.recipients.trim() || !item.transfers.trim() || (rows.some(row => row.purpose === 'other') && !item.otherInformation.trim())) {
+        this.error.set('Completa qué datos usas, con quién los compartes, si salen del país y el motivo y plazo de cada actividad.');
+      }
+    }
+    if (!this.error()) this.goToStep(this.step + 1);
+  }
+  goToStep(step: number) {
+    this.step = step;
+    this.error.set('');
+    globalThis.requestAnimationFrame?.(() => this.stepHeading()?.nativeElement.focus());
+  }
   purposeLabel(purpose: string) { return this.purposes.find(item => item.id === purpose)?.label ?? purpose; }
+  retentionExample(purpose: string) { return this.purposes.find(item => item.id === purpose)?.retention ?? ''; }
   save(input: PrivacyDraft) {
     this.run(this.api.save(input), result => { this.setDraft(result); this.notice.set('Borrador guardado.'); });
   }

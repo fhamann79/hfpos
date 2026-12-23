@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { PasswordModule } from 'primeng/password';
 import { finalize, map, Observable, switchMap } from 'rxjs';
 import { LegalDocument, LegalPublication, PrivacyApi, PrivacyPlatformStatus } from './privacy-api';
 import { privacyError } from './privacy-errors';
@@ -12,21 +13,35 @@ import { downloadLegal, legalSections } from './legal-documents';
 import { PlatformApi } from '../../modules/platform/platform-api.service';
 
 @Component({
-  standalone: true, imports: [DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule],
+  standalone: true, imports: [DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule, PasswordModule],
   styleUrl: './privacy.scss',
   template: `
     <main class="privacy-standalone">
       <a routerLink="/platform/tenants">Volver a empresas</a>
       @if (companyId) {
-        <h1>Matrícula y privacidad</h1>
-        @if (data(); as state) {
+        @if (activatedCompany(); as company) {
+          <section class="privacy-result" data-testid="activation-success" role="status">
+            <h1>{{ company }} está activa</h1>
+            <p>Verificaste las cuentas, la representación y los documentos aplicables. El administrador ya puede iniciar sesión con su contraseña personal.</p>
+            <div class="privacy-actions"><a routerLink="/login">Abrir ingreso de HF One</a><a routerLink="/platform/tenants">Volver al listado de empresas</a></div>
+          </section>
+        } @else if (data(); as state) {
+          <h1>{{ state.companyName }} · Matrícula y privacidad</h1>
           @if (state.firstActivationPending) {
             <p class="privacy-step">3 de 3 · Verificación y activación</p>
-            <ul class="privacy-list">
-              <li>{{ state.representation ? 'Facultad del representante registrada' : 'Falta designar al representante' }}</li>
-              <li>{{ state.initialAdminPasswordReady ? 'El administrador puede usar su contraseña propia al activar' : 'El administrador debe establecer su contraseña propia' }}</li>
-              <li>{{ state.representation?.documentsComplete ? 'Documentos vigentes completados' : 'Faltan las confirmaciones de la versión vigente' }}</li>
-              <li>{{ state.representation?.custodyVerified ? 'Identidad y entrega confirmadas' : 'Falta confirmar identidad y entrega' }}</li>
+            <ul class="privacy-checklist" data-testid="activation-checklist">
+              <li><strong>{{ state.representation ? 'Completo' : 'Pendiente' }} · Representación</strong>
+                <span>Plataforma: {{ state.representation ? 'facultad registrada.' : 'designa al representante autorizado.' }}</span></li>
+              <li><strong>{{ state.initialAdminPasswordReady ? 'Completo' : 'Pendiente' }} · Contraseña del administrador</strong>
+                <span>{{ state.initialAdminUsername || 'Administrador inicial' }}: {{ state.initialAdminPasswordReady ? 'ya tiene contraseña personal.' : 'debe crear su contraseña en Matriculación.' }}</span></li>
+              @if (state.separateInitialAdmin && state.representation; as representative) {
+                <li><strong>{{ representative.handoffComplete ? 'Completo' : 'Pendiente' }} · Contraseña del representante</strong>
+                  <span>{{ representative.username }}: {{ representative.handoffComplete ? 'ya tiene contraseña personal.' : 'debe crear su contraseña en Matriculación.' }}</span></li>
+              }
+              <li><strong>{{ state.representation?.custodyVerified ? 'Completo' : 'Pendiente' }} · Entrega verificada</strong>
+                <span>Plataforma: confirma identidad y entrega después de que el representante cree su contraseña.</span></li>
+              <li><strong>{{ state.representation?.documentsComplete ? 'Completo' : 'Pendiente' }} · Documentos vigentes</strong>
+                <span>Representante: revisa y confirma los documentos en Matriculación con su contraseña personal.</span></li>
             </ul>
             <div class="privacy-actions">
               <a routerLink="/matriculacion" target="_blank" rel="noopener">Abrir matriculación</a>
@@ -34,7 +49,7 @@ import { PlatformApi } from '../../modules/platform/platform-api.service';
             </div>
             @if (state.readyForActivation && state.initialAdminPasswordReady) {
               <form (ngSubmit)="activate()">
-                <label>Motivo de activación<input pInputText name="reason" [(ngModel)]="activationReason" maxlength="500" required /></label>
+                <label>Motivo de activación y observaciones (editable)<textarea name="reason" [(ngModel)]="activationReason" maxlength="500" required></textarea></label>
                 <button pButton type="submit" [disabled]="busy() || !activationReason.trim()">Activar empresa</button>
               </form>
             }
@@ -42,18 +57,22 @@ import { PlatformApi } from '../../modules/platform/platform-api.service';
               <details>
                 <summary>Reemitir acceso del administrador inicial</summary>
                 <fieldset [disabled]="busy()">
-                  <legend>Administrador, no representante</legend>
+                  <legend>Administrador inicial · {{ state.initialAdminUsername }}</legend>
                   <label>Referencia de verificación de identidad
                     <input pInputText [(ngModel)]="adminReissue.reference" maxlength="240" />
                   </label>
                   <label>Nueva contraseña provisional
-                    <input pInputText [(ngModel)]="adminReissue.password" type="password" autocomplete="new-password" maxlength="256" />
+                    <p-password [(ngModel)]="adminReissue.password" [feedback]="false" [toggleMask]="true" autocomplete="new-password" [maxlength]="256" />
+                  </label>
+                  <label>Repite la contraseña provisional (12 a 256 caracteres)
+                    <p-password [(ngModel)]="adminReissue.confirmation" [feedback]="false" [toggleMask]="true" autocomplete="new-password" [maxlength]="256" />
                   </label>
                   <label class="privacy-check"><input type="checkbox" [(ngModel)]="adminReissue.verified" />
                     Verifiqué directamente la identidad del administrador inicial.
                   </label>
                   <button pButton type="button" (click)="reissueAdmin()" [disabled]="!adminReissue.verified
-                    || !adminReissue.reference.trim() || adminReissue.password.length < 12">Reemitir acceso del administrador</button>
+                    || !adminReissue.reference.trim() || adminReissue.password.length < 12
+                    || adminReissue.password !== adminReissue.confirmation">Reemitir acceso del administrador</button>
                 </fieldset>
               </details>
             }
@@ -74,25 +93,32 @@ import { PlatformApi } from '../../modules/platform/platform-api.service';
                 </label>
                 <button pButton type="button" (click)="custody(representative.id)" [disabled]="!custodyVerified || !custodyRef.trim()">Confirmar identidad y entrega</button>
               }
-              <label class="privacy-check"><input type="checkbox" [(ngModel)]="revokeConfirmed" /> Confirmo la revocación de esta facultad.</label>
-              <button pButton severity="danger" type="button" (click)="revoke(representative.id)" [disabled]="!revokeConfirmed">Revocar facultad</button>
             </fieldset>
+            <details>
+              <summary>Revocar facultad del representante</summary>
+              <label class="privacy-check"><input type="checkbox" [(ngModel)]="revokeConfirmed" [disabled]="busy()" /> Confirmo la revocación de la facultad de {{ representative.username }}.</label>
+              <button pButton severity="danger" type="button" (click)="revoke(representative.id)" [disabled]="busy() || !revokeConfirmed">Revocar facultad</button>
+            </details>
             @if (state.firstActivationPending || representative.contractualOnly) {
               <details>
                 <summary>Reemitir contraseña provisional</summary>
                 <fieldset [disabled]="busy()">
-                  <legend>Recuperación del acceso contractual</legend>
+                  <legend>Recuperación del acceso contractual · {{ representative.username }}</legend>
                   <label>Referencia de verificación de identidad y facultad
                     <input pInputText [(ngModel)]="reissueRef" maxlength="240" />
                   </label>
                   <label>Nueva contraseña provisional
-                    <input pInputText [(ngModel)]="provisionalPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" />
+                    <p-password [(ngModel)]="provisionalPassword" [feedback]="false" [toggleMask]="true" autocomplete="new-password" [maxlength]="256" />
+                  </label>
+                  <label>Repite la contraseña provisional (12 a 256 caracteres)
+                    <p-password [(ngModel)]="provisionalConfirmation" [feedback]="false" [toggleMask]="true" autocomplete="new-password" [maxlength]="256" />
                   </label>
                   <label class="privacy-check"><input type="checkbox" [(ngModel)]="reissueVerified" />
                     Verifiqué la identidad y facultad del representante por un canal seguro.
                   </label>
                   <button pButton type="button" (click)="reissue(representative.id)" [disabled]="!reissueVerified
-                    || !reissueRef.trim() || provisionalPassword.length < 12">Reemitir contraseña</button>
+                    || !reissueRef.trim() || provisionalPassword.length < 12
+                    || provisionalPassword !== provisionalConfirmation">Reemitir contraseña</button>
                 </fieldset>
               </details>
             }
@@ -108,7 +134,10 @@ import { PlatformApi } from '../../modules/platform/platform-api.service';
             @if (separate) {
               <label>Usuario<input pInputText [(ngModel)]="account.username" maxlength="100" /></label>
               <label>Correo<input pInputText [(ngModel)]="account.email" type="email" maxlength="320" /></label>
-              <label>Contraseña provisional<input pInputText [(ngModel)]="account.password" type="password" autocomplete="new-password" maxlength="256" /></label>
+              <label>Contraseña provisional (12 a 256 caracteres)<p-password [(ngModel)]="account.password" [feedback]="false"
+                [toggleMask]="true" autocomplete="new-password" [maxlength]="256" /></label>
+              <label>Repite la contraseña provisional<p-password [(ngModel)]="accountConfirmation" [feedback]="false"
+                [toggleMask]="true" autocomplete="new-password" [maxlength]="256" /></label>
             } @else {
             @if (state.candidates.length !== 1 || search) {
             <form class="privacy-actions" (ngSubmit)="reload()">
@@ -137,7 +166,8 @@ import { PlatformApi } from '../../modules/platform/platform-api.service';
             }
             <label class="privacy-check"><input type="checkbox" [(ngModel)]="verified" /> Verifiqué la facultad y la identidad aplicable.</label>
             <button pButton type="button" (click)="designate(state.representation?.id ?? null)"
-              [disabled]="!verified || !reference.trim() || (separate ? !account.username || !account.email || account.password.length < 12 : !userId)">Guardar designación</button>
+              [disabled]="!verified || !reference.trim() || (separate ? !account.username || !account.email
+                || account.password.length < 12 || account.password !== accountConfirmation : !userId)">Guardar designación</button>
           </fieldset>
           </details>
         } @else if (!error()) { <p>Cargando empresa…</p> }
@@ -204,15 +234,18 @@ export class PlatformPrivacy implements OnInit {
   ownOperation = false;
   separate = false;
   account = { username: '', email: '', password: '' };
+  accountConfirmation = '';
   dpaExemption = '';
-  activationReason = '';
-  adminReissue = { reference: '', password: '', verified: false };
+  activationReason = 'Primera activación tras verificar la representación, las cuentas y los documentos aplicables.';
+  readonly activatedCompany = signal('');
+  adminReissue = { reference: '', password: '', confirmation: '', verified: false };
   custodyRef = '';
   custodyVerified = false;
   revokeConfirmed = false;
   reissueRef = '';
   reissueVerified = false;
   provisionalPassword = '';
+  provisionalConfirmation = '';
   readonly legal: LegalPublication = { version: '', approvalReference: '', terms: '', processingAgreement: '', policy: '', confirmed: false };
   readonly legalHistory = signal<Pick<LegalDocument, 'id' | 'version' | 'publishedAt'>[]>([]);
   readonly selectedLegal = signal<LegalDocument | null>(null);
@@ -224,28 +257,30 @@ export class PlatformPrivacy implements OnInit {
   reload() { this.run(this.loadStatus(), data => this.apply(data)); }
   communicate() { this.mutate(this.api.communicate(this.companyId)); }
   designate(expectedRepresentationId: number | null) {
-    if (!this.userId && !this.separate) return;
+    if (this.busy() || (!this.userId && !this.separate) || (this.separate && this.account.password !== this.accountConfirmation)) return;
     this.mutate(this.api.designate(this.companyId, {
       userId: this.separate ? 0 : this.userId!, reference: this.reference, verified: this.verified,
       ownOperation: this.ownOperation, expectedRepresentationId,
       contractualAccount: this.separate ? { ...this.account } : null,
       dpaExemptionReference: this.ownOperation ? null : this.dpaExemption.trim() || null,
     }));
-    this.account.password = '';
+    this.account.password = this.accountConfirmation = '';
   }
   revoke(id: number) { this.mutate(this.api.revoke(this.companyId, id)); }
   custody(id: number) {
     this.mutate(this.api.custody(this.companyId, id, this.custodyRef, this.custodyVerified));
   }
   reissue(id: number) {
+    if (this.busy() || this.provisionalPassword !== this.provisionalConfirmation) return;
     const request = this.api.reissue(this.companyId, id, this.provisionalPassword, this.reissueRef, this.reissueVerified);
-    this.provisionalPassword = '';
+    this.provisionalPassword = this.provisionalConfirmation = '';
     this.reissueVerified = false;
     this.mutate(request);
   }
   reissueAdmin() {
+    if (this.busy() || this.adminReissue.password !== this.adminReissue.confirmation) return;
     const { password, reference, verified } = this.adminReissue;
-    this.adminReissue = { reference: '', password: '', verified: false };
+    this.adminReissue = { reference: '', password: '', confirmation: '', verified: false };
     this.mutate(this.api.reissueInitialAdmin(this.companyId, password, reference, verified));
   }
   publish() {
@@ -263,18 +298,19 @@ export class PlatformPrivacy implements OnInit {
   }
   openLegal(id: number) { this.run(this.api.platformLegal(id), value => this.selectedLegal.set(value)); }
   activate() {
-    this.run(this.platform.setActive(this.companyId, true, this.activationReason.trim()).pipe(switchMap(() => this.loadStatus())), data => {
-      this.apply(data);
-      this.notice.set('Empresa activada.');
+    const state = this.data();
+    if (!state?.readyForActivation || !state.initialAdminPasswordReady || !this.activationReason.trim()) return;
+    this.run(this.platform.setActive(this.companyId, true, this.activationReason.trim()), result => {
+      this.activatedCompany.set(result.company.name);
     });
   }
   private mutate(request: Observable<void>) {
-    this.run(request.pipe(switchMap(() => this.loadStatus())), data => {
-      this.apply(data);
+    this.run(request.pipe(switchMap(() => {
       this.verified = this.custodyVerified = this.revokeConfirmed = false;
       this.custodyRef = '';
       this.notice.set('Registro actualizado.');
-    });
+      return this.loadStatus();
+    })), data => this.apply(data), 'El cambio se guardó, pero no se pudo actualizar la lista. Pulsa Actualizar estado.');
   }
   private loadStatus() { return this.api.platformStatus(this.companyId, this.search); }
   private apply(data: PrivacyPlatformStatus) {
@@ -282,9 +318,14 @@ export class PlatformPrivacy implements OnInit {
     if (data.candidates.length === 1) this.userId = data.candidates[0].id;
     else if (!data.candidates.some(candidate => candidate.id === this.userId)) this.userId = null;
   }
-  private run<T>(request: Observable<T>, next: (data: T) => void) {
-    this.busy.set(true); this.error.set('');
+  private run<T>(request: Observable<T>, next: (data: T) => void, refreshFailure = '') {
+    if (this.busy()) return;
+    this.busy.set(true); this.error.set(''); this.notice.set('');
     request.pipe(takeUntilDestroyed(this.destroy), finalize(() => this.busy.set(false)))
-      .subscribe({ next, error: (error: unknown) => this.error.set(privacyError(error)) });
+      .subscribe({ next, error: (error: unknown) => {
+        const message = refreshFailure && this.notice() ? refreshFailure : privacyError(error);
+        this.notice.set('');
+        this.error.set(message);
+      } });
   }
 }

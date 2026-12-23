@@ -39,6 +39,7 @@ export interface PrivacyPlatformStatus {
   firstActivationPending: boolean; communicatedAt: string | null; readyForActivation: boolean;
   representation: PrivacyRepresentation | null; candidates: { id: number; username: string }[];
   initialAdminPasswordReady: boolean; separateInitialAdmin: boolean;
+  companyName: string; initialAdminUsername: string | null;
 }
 export interface LegalPublication {
   version: string; approvalReference: string; terms: string; processingAgreement: string; policy: string; confirmed: boolean;
@@ -69,7 +70,8 @@ export class PrivacyApi {
     return this.http.get<PrivacyEvidence[]>(`${this.base}/evidence`, { params: { page, own } });
   }
   handoff(username: string, password: string, newPassword: string, confirmNewPassword: string) {
-    return this.http.post<void>(`${this.base}/enrollment/handoff`, { username, password, newPassword, confirmNewPassword });
+    return this.http.post<{ reviewDocuments: boolean; waitForCustody: boolean }>(
+      `${this.base}/enrollment/handoff`, { username, password, newPassword, confirmNewPassword });
   }
   review(username: string, password: string) {
     return this.http.post<EnrollmentReview>(`${this.base}/enrollment/review`, { username, password });

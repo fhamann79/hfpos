@@ -67,7 +67,8 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
     public async Task<PrivacyPlatformStatus> StatusAsync(int companyId, string? search)
     {
         await platform.GetRequiredContextAsync();
-        if (!await db.Companies.AnyAsync(x => x.Id == companyId)) throw Error("TENANT_NOT_FOUND", 404);
+        var company = await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.Id == companyId)
+            ?? throw Error("TENANT_NOT_FOUND", 404);
         var state = await db.PrivacyTenants.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId);
         var rep = await ActiveRepresentation(companyId).SingleOrDefaultAsync();
         var releaseId = (await CurrentAsync(db))?.Id;
@@ -93,7 +94,10 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
             await ReadyAsync(companyId),
             await candidates.OrderBy(x => x.Username).Take(30)
                 .Select(x => new PrivacyRepresentativeCandidate(x.Id, x.Username)).ToListAsync(), await InitialAdminReadyAsync(state),
-            state?.FirstActivationPending == true && state.InitialAdminId is not null && state.InitialAdminId != rep?.UserId);
+            state?.FirstActivationPending == true && state.InitialAdminId is not null && state.InitialAdminId != rep?.UserId,
+            company.Name, state?.InitialAdminId is { } adminId
+                ? await db.Users.Where(x => x.CompanyId == companyId && x.Id == adminId).Select(x => x.Username).SingleOrDefaultAsync()
+                : null);
     }
 
     internal async Task DesignateAtProvisionAsync(Company company, User admin, PlatformRepresentativeInput request, int operatorId)
@@ -274,7 +278,7 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
         return true;
     }
 
-    public async Task HandoffAsync(PrivacyHandoffRequest request)
+    public async Task<PrivacyHandoffResult> HandoffAsync(PrivacyHandoffRequest request)
     {
         if (!PasswordPolicy.IsValid(request.NewPassword) || request.NewPassword == request.Password
             || (request.ConfirmNewPassword is not null && request.NewPassword != request.ConfirmNewPassword))
@@ -319,6 +323,7 @@ public sealed class PrivacyLegalService(PosDbContext db, IPlatformContextAccesso
         }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        return new(rep is not null, rep is not null && !(state?.FirstActivationPending == true && rep.VerifyDeliveryAtActivation));
     }
 
     public async Task VerifyCustodyAsync(int companyId, int representationId, PrivacyCustodyInput request)

@@ -7,6 +7,7 @@ public sealed record PrivacyLegalDocument(int Id, string Version, string Terms, 
 public sealed record PrivacyLegalVersion(int Id, string Version, DateTime PublishedAt);
 public sealed record PrivacyReviewRequest(string Username, string Password);
 public sealed record PrivacyHandoffRequest(string Username, string Password, string NewPassword, string? ConfirmNewPassword = null);
+public sealed record PrivacyHandoffResult(bool ReviewDocuments, bool WaitForCustody);
 public sealed record PrivacyCustodyInput(string Reference, bool Verified);
 public sealed record PrivacyProvisionalReissue(string NewProvisionalPassword, string Reference, bool Verified);
 public sealed record PrivacyEnrollmentReview(int RepresentationId, bool OwnOperation, bool FirstActivationPending,
@@ -21,4 +22,5 @@ public sealed record PrivacyRepresentationStatus(int Id, int UserId, string User
 public sealed record PrivacyRepresentativeCandidate(int Id, string Username);
 public sealed record PrivacyPlatformStatus(bool FirstActivationPending, DateTime? CommunicatedAt,
     PrivacyRepresentationStatus? Representation, bool ReadyForActivation,
-    IReadOnlyList<PrivacyRepresentativeCandidate> Candidates, bool InitialAdminPasswordReady, bool SeparateInitialAdmin);
+    IReadOnlyList<PrivacyRepresentativeCandidate> Candidates, bool InitialAdminPasswordReady, bool SeparateInitialAdmin,
+    string CompanyName, string? InitialAdminUsername);
