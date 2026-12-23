@@ -1,3 +1,5 @@
+@use '../../../shared/password-layout' as password;
+
 :host { display: block; }
 .login-page { min-height: 100dvh; display: grid; place-items: center; padding: 32px 20px; background: #f3f5f4; border-top: 5px solid #087f70; }
 .access-panel { width: min(440px, 100%); padding: 32px; background: #fff; border: 1px solid #dce3e0; border-radius: 8px; box-shadow: 0 8px 24px #182c2410; }
@@ -19,8 +21,7 @@ a:focus-visible { outline: 2px solid #087f70; outline-offset: 4px; }
 .access-links a { text-decoration: underline; text-underline-offset: .15em; }
 :host ::ng-deep {
   .access-panel {
-    .p-password, .p-password-input, .p-inputtext, .p-button { width: 100%; }
-    .p-password { display: block; position: relative; }
+    .p-inputtext, .p-button { width: 100%; }
     .p-inputtext {
       box-sizing: border-box; min-height: 46px; padding: 12px;
       border: 1px solid #aebdb5; border-radius: 6px; background: #fff;
@@ -29,12 +30,7 @@ a:focus-visible { outline: 2px solid #087f70; outline-offset: 4px; }
       &:focus { outline: 2px solid #087f70; outline-offset: 2px; }
       &:disabled { background: #edf1ef; }
     }
-    .p-password-input { padding-right: 46px; }
-    .p-password-toggle-mask-icon {
-      position: absolute; top: 50%; right: 14px; left: auto; margin: 0;
-      transform: translateY(-50%); width: 18px; height: 18px;
-      color: #42584d; cursor: pointer;
-    }
+    @include password.password-layout;
     .p-button {
       display: inline-flex; align-items: center; justify-content: center; gap: 10px;
       min-height: 46px; padding: 12px 16px; border: 1px solid #087f70;
