@@ -254,8 +254,10 @@ public sealed class PlatformControlPlaneTests(PostgresDatabaseFixture database) 
             CheckNoContent(await platform.PutAsJsonAsync($"{privacy}/representation",
                 new PrivacyRepresentationInput(0, "Synthetic replacement authority", false, true,
                     ContractualAccount: new(newRepresentative, "replacement@test.local", repInitial))));
-            Assert.True((await HandoffResultAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff",
-                new PrivacyHandoffRequest(newRepresentative, repInitial, repPrivate, repPrivate)))).ReviewDocuments);
+            var replacement = await HandoffResultAsync(await enrollment.PostAsJsonAsync($"{limited}/handoff",
+                new PrivacyHandoffRequest(newRepresentative, repInitial, repPrivate, repPrivate)));
+            Assert.True(replacement.ReviewDocuments);
+            Assert.True(replacement.WaitForCustody);
             await ErrorAsync(await enrollment.PostAsJsonAsync($"{limited}/review", new PrivacyReviewRequest(newRepresentative, repPrivate)),
                 409, "PRIVACY_CUSTODY_VERIFICATION_REQUIRED");
             Assert.True((await ReadSuccess<PlatformTenantDetailDto>(await platform.GetAsync(route))).Company.IsActive);

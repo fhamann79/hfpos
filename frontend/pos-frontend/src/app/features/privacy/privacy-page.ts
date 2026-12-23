@@ -159,6 +159,17 @@ export class PrivacyPage implements OnInit {
   purposeLabel(purpose: string) { return this.purposes.find(item => item.id === purpose)?.label ?? purpose; }
   retentionExample(purpose: string) { return this.purposes.find(item => item.id === purpose)?.retention ?? ''; }
   save(input: PrivacyDraft) {
+    for (const audience of ['buyers', 'users'] as const) {
+      const { countries, measures } = this.transferDetails[audience];
+      const choice = this.transfer[audience];
+      if ((choice === 'yes' && (!countries.trim() || !measures.trim()))
+        || (!choice && (countries.trim() || measures.trim()))) {
+        this.goToStep(audience === 'buyers' ? 1 : 2);
+        this.notice.set('');
+        this.error.set('Antes de guardar, indica si envías datos a otro país. Si eliges Sí, completa los países y las medidas de protección.');
+        return;
+      }
+    }
     if (this.draftConflict()) return;
     this.run(this.api.save(input), result => { this.setDraft(result, true); this.notice.set('Borrador guardado.'); }, true);
   }

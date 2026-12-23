@@ -122,7 +122,7 @@ describe('assisted notice template', () => {
     const draft = { revision: 'r1', fields: { controllerName: 'Negocio', rightsContact: 'Contacto',
       buyers: { ...audience }, users: { ...audience },
       purposes: [{ audience: 'buyers' as const, purpose: 'sale', basis: 'contract', retention: 'Al entregar' }] } };
-    const api = { draft: () => of(draft), link: () => of({ publicId: null }) };
+    const api = { save: vi.fn(), draft: () => of(draft), link: () => of({ publicId: null }) };
     TestBed.configureTestingModule({ providers: [{ provide: PrivacyApi, useValue: api }] });
     const page = TestBed.runInInjectionContext(() => new PrivacyPage());
     page.loadDraft();
@@ -137,6 +137,12 @@ describe('assisted notice template', () => {
     page.nextStep(draft);
     expect(page.step).toBe(1);
     expect(draft.fields.buyers.transfers).toBe(legacy);
+    page.save(draft);
+    expect(page.error()).toContain('Antes de guardar');
+    page.chooseTransfer(draft.fields, 'buyers', '');
+    page.save(draft);
+    expect(api.save).not.toHaveBeenCalled();
+    page.chooseTransfer(draft.fields, 'buyers', 'yes');
     page.transferDetails.buyers.measures = 'Medida declarada';
     page.updateTransfer(draft.fields, 'buyers');
     page.nextStep(draft);

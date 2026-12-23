@@ -51,18 +51,6 @@
           @if (draft(); as currentDraft) {
             <fieldset [disabled]="busy()">
               <legend>Preparar el aviso</legend>
-              @if (draftConflict()) {
-                <div role="alert" data-testid="privacy-draft-conflict">
-                  <p>Otra persona guardó una versión más reciente. Tus cambios siguen aquí.</p>
-                  @if (confirmDraftReload()) {
-                    <p>Si cargas el borrador vigente, perderás los cambios locales que no se guardaron.</p>
-                    <button pButton type="button" (click)="loadDraft()">Descartar cambios y cargar vigente</button>
-                    <button pButton outlined type="button" (click)="confirmDraftReload.set(false)">Conservar mis cambios</button>
-                  } @else {
-                    <button pButton outlined type="button" (click)="confirmDraftReload.set(true)">Cargar borrador vigente</button>
-                  }
-                </div>
-              }
               <ol class="privacy-progress" aria-label="Etapas del aviso">
                 @for (title of steps; track title; let i = $index) {
                   <li [attr.aria-current]="i === step ? 'step' : null">{{ title }}</li>
@@ -145,6 +133,18 @@
                 @else { <button pButton type="button" [outlined]="!!preview()" (click)="review(currentDraft)">Vista previa</button> }
                 <button pButton outlined type="button" [disabled]="draftConflict()" (click)="save(currentDraft)">Guardar borrador</button>
               </div>
+              @if (draftConflict()) {
+                <div role="alert" data-testid="privacy-draft-conflict">
+                  <p>Otra persona guardó una versión más reciente. Tus cambios siguen aquí.</p>
+                  @if (confirmDraftReload()) {
+                    <p>Si cargas el borrador vigente, perderás los cambios locales que no se guardaron.</p>
+                    <button pButton type="button" (click)="loadDraft()">Descartar cambios y cargar vigente</button>
+                    <button pButton outlined type="button" (click)="confirmDraftReload.set(false)">Conservar mis cambios</button>
+                  } @else {
+                    <button pButton outlined type="button" (click)="confirmDraftReload.set(true)">Cargar borrador vigente</button>
+                  }
+                </div>
+              }
               @if (preview(); as generated) {
                 <div class="privacy-grid">
                   <section><h4>Para usuarios internos</h4><div class="privacy-document">{{ generated.usersText }}</div></section>
