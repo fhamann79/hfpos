@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PrivacyApi, PrivacyFields } from './privacy-api';
 import { PrivacyPage } from './privacy-page';
@@ -89,5 +90,57 @@ describe('assisted notice template', () => {
     expect(page.suggest('invoice')).toContain('No lo apliques a todos los datos');
     expect(page.preview()).toBeNull();
     expect(page.publishedConfirmed).toBe(false);
+  });
+
+  it('does not discard local work on a conflict without confirming a successful reload', () => {
+    const audience = { collection: '', recipients: '', transfers: '', otherInformation: '' };
+    const stored = { revision: 'r2', fields: { controllerName: 'Vigente', rightsContact: 'Contact',
+      buyers: { ...audience }, users: { ...audience }, purposes: [] } };
+    const local = structuredClone(stored);
+    local.revision = 'r1';
+    local.fields.controllerName = 'Local sin guardar';
+    const api = { draft: vi.fn(() => of(stored)), link: vi.fn(() => of({ publicId: null })),
+      save: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'PRIVACY_DRAFT_STALE' } }))) };
+    TestBed.configureTestingModule({ providers: [{ provide: PrivacyApi, useValue: api }] });
+    const page = TestBed.runInInjectionContext(() => new PrivacyPage());
+    page.draft.set(local);
+    page.save(local);
+    expect(page.draftConflict()).toBe(true);
+    page.loadDraft();
+    expect(api.draft).not.toHaveBeenCalled();
+    expect(page.draft()).toBe(local);
+    page.confirmDraftReload.set(true);
+    page.loadDraft();
+    expect(page.draft()).toBe(stored);
+    expect(page.draftConflict()).toBe(false);
+    expect(page.confirmDraftReload()).toBe(false);
+  });
+
+  it('keeps legacy transfer text visible but requires an explicit answer and both affirmative details', () => {
+    const legacy = 'Texto anterior, sin clasificación';
+    const audience = { collection: 'Datos', recipients: 'Personal', transfers: legacy, otherInformation: '' };
+    const draft = { revision: 'r1', fields: { controllerName: 'Negocio', rightsContact: 'Contacto',
+      buyers: { ...audience }, users: { ...audience },
+      purposes: [{ audience: 'buyers' as const, purpose: 'sale', basis: 'contract', retention: 'Al entregar' }] } };
+    const api = { draft: () => of(draft), link: () => of({ publicId: null }) };
+    TestBed.configureTestingModule({ providers: [{ provide: PrivacyApi, useValue: api }] });
+    const page = TestBed.runInInjectionContext(() => new PrivacyPage());
+    page.loadDraft();
+    page.step = 1;
+    expect(page.transfer.buyers).toBe('');
+    expect(page.transferDetails.buyers.prior).toBe(legacy);
+    page.nextStep(draft);
+    expect(page.step).toBe(1);
+    page.chooseTransfer(draft.fields, 'buyers', 'yes');
+    page.transferDetails.buyers.countries = 'País sintético';
+    page.updateTransfer(draft.fields, 'buyers');
+    page.nextStep(draft);
+    expect(page.step).toBe(1);
+    expect(draft.fields.buyers.transfers).toBe(legacy);
+    page.transferDetails.buyers.measures = 'Medida declarada';
+    page.updateTransfer(draft.fields, 'buyers');
+    page.nextStep(draft);
+    expect(page.step).toBe(2);
+    expect(draft.fields.buyers.transfers).toBe('Países: País sintético\nMedidas de protección: Medida declarada');
   });
 });

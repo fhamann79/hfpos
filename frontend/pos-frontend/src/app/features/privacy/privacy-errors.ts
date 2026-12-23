@@ -1,5 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+export function privacyErrorCode(error: unknown): string {
+  return error instanceof HttpErrorResponse && typeof error.error?.error === 'string' ? error.error.error : '';
+}
+
 export function privacyError(error: unknown): string {
   const messages: Record<string, string> = {
     PRIVACY_ENROLLMENT_CREDENTIALS: 'No se pudo verificar el acceso de matriculación. Revisa el usuario, la contraseña y el paso elegido. Si persiste, contacta a Plataforma.',
@@ -28,6 +32,5 @@ export function privacyError(error: unknown): string {
     PRIVACY_DOCUMENT_NOT_FOUND: 'El aviso no está disponible.',
     PASSWORD_POLICY_INVALID: 'Elige una contraseña nueva y válida de al menos 12 caracteres.',
   };
-  const code = error instanceof HttpErrorResponse && typeof error.error?.error === 'string' ? error.error.error : '';
-  return messages[code] ?? 'No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.';
+  return messages[privacyErrorCode(error)] ?? 'No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.';
 }

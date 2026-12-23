@@ -86,4 +86,30 @@ describe('limited privacy enrollment', () => {
     expect(component.review()).toBeNull();
     expect(component.error()).toContain('confirmar la entrega');
   });
+
+  it('drops stale checks and returns the same actor directly to document review', () => {
+    component.switchMode();
+    component.username = 'synthetic-representative';
+    component.password = 'synthetic-owned-password';
+    component.submit();
+    component.contract = component.policy = true;
+    component.confirmationPassword = 'synthetic-owned-password';
+    api.confirm.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: {
+      error: 'PRIVACY_REVIEW_STALE',
+    } })));
+    component.confirm(review);
+    expect(component.staleReview()).toBe(true);
+    expect(component.review()).toBeNull();
+    expect([component.contract, component.policy, component.confirmationPassword]).toEqual([false, false, '']);
+    component.confirm(review);
+    expect(api.confirm).toHaveBeenCalledTimes(1);
+    component.reviewCurrent();
+    expect(component.handoff).toBe(false);
+    expect(component.username).toBe('synthetic-representative');
+    expect(component.password).toBe('');
+    component.password = 'synthetic-owned-password';
+    component.submit();
+    expect(api.review).toHaveBeenCalledTimes(2);
+    expect(api.handoff).not.toHaveBeenCalled();
+  });
 });

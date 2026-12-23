@@ -10,7 +10,7 @@ import {
   LegalDocument, NoticeSummary, NoticeVersion, PrivacyApi, PrivacyAudience, PrivacyDraft, PrivacyEvidence,
   PrivacyFields, PrivacyPreview, PrivacySelf, PublicPrivacyDocument,
 } from './privacy-api';
-import { privacyError } from './privacy-errors';
+import { privacyError, privacyErrorCode } from './privacy-errors';
 
 const purposes = [
   { id: 'accounts', label: 'Crear cuentas y permitir el acceso', hint: 'Ejemplo: dar acceso a alguien mientras su cuenta está activa.',
@@ -53,6 +53,8 @@ export class PrivacyPage implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly draftConflict = signal(false);
+  readonly confirmDraftReload = signal(false);
   readonly purposes = purposes;
   readonly bases = bases;
   readonly evidenceLabels = evidenceLabels;
@@ -65,6 +67,7 @@ export class PrivacyPage implements OnInit {
   ];
   readonly steps = ['Datos del negocio', 'Actividades con clientes', 'Actividades con usuarios internos', 'Revisión y publicación'];
   transfer = { buyers: '', users: '' };
+  transferDetails = { buyers: { countries: '', measures: '', prior: '' }, users: { countries: '', measures: '', prior: '' } };
   readonly stepHeading = viewChild<ElementRef<HTMLHeadingElement>>('stepHeading');
   step = 0;
   publishedConfirmed = false;
@@ -80,27 +83,41 @@ export class PrivacyPage implements OnInit {
     });
   }
   loadDraft() {
-    this.run(this.api.draft(), result => { this.setDraft(result); this.goToStep(0); });
+    if (this.draftConflict() && !this.confirmDraftReload()) return;
+    this.run(this.api.draft(), result => {
+      this.setDraft(result);
+      this.draftConflict.set(false);
+      this.confirmDraftReload.set(false);
+      this.clearPreview();
+      this.goToStep(0);
+    });
     this.api.link().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: value => this.setLink(value.publicId), error: (error: unknown) => this.error.set(privacyError(error)),
     });
-    this.clearPreview();
   }
   clearPreview() { this.preview.set(null); this.publishedConfirmed = false; }
-  private setDraft(draft: PrivacyDraft) {
+  private setDraft(draft: PrivacyDraft, keepTransfers = false) {
     this.selection.set({
       users: draft.fields.purposes.filter(row => row.audience === 'users').map(row => row.purpose),
       buyers: draft.fields.purposes.filter(row => row.audience === 'buyers').map(row => row.purpose),
     });
     this.draft.set(draft);
+    if (keepTransfers) return;
     for (const id of ['buyers', 'users'] as const) {
       const value = draft.fields[id].transfers.trim();
-      this.transfer[id] = !value ? '' : value === noTransfers ? 'no' : 'yes';
+      this.transfer[id] = value === noTransfers ? 'no' : '';
+      this.transferDetails[id] = { countries: '', measures: '', prior: value === noTransfers ? '' : value };
     }
   }
   chooseTransfer(fields: PrivacyFields, audience: 'buyers' | 'users', choice: string) {
     this.transfer[audience] = choice;
-    fields[audience].transfers = choice === 'no' ? noTransfers : '';
+    this.updateTransfer(fields, audience);
+  }
+  updateTransfer(fields: PrivacyFields, audience: 'buyers' | 'users') {
+    const { countries, measures, prior } = this.transferDetails[audience];
+    fields[audience].transfers = this.transfer[audience] === 'no' ? noTransfers
+      : this.transfer[audience] === 'yes' && countries.trim() && measures.trim()
+        ? `Países: ${countries.trim()}\nMedidas de protección: ${measures.trim()}` : prior;
     this.clearPreview();
   }
   choose(fields: PrivacyFields, audience: 'users' | 'buyers', ids: string[]) {
@@ -125,7 +142,10 @@ export class PrivacyPage implements OnInit {
       const rows = fields.purposes.filter(row => row.audience === audience);
       const item = fields[audience];
       if (!rows.length || rows.some(row => !row.basis || !row.retention.trim()) || !item.collection.trim()
-        || !item.recipients.trim() || !item.transfers.trim() || (rows.some(row => row.purpose === 'other') && !item.otherInformation.trim())) {
+        || !item.recipients.trim() || !this.transfer[audience]
+        || (this.transfer[audience] === 'yes' && (!this.transferDetails[audience].countries.trim()
+          || !this.transferDetails[audience].measures.trim()))
+        || !item.transfers.trim() || (rows.some(row => row.purpose === 'other') && !item.otherInformation.trim())) {
         this.error.set('Completa qué datos usas, con quién los compartes, si salen del país y el motivo y plazo de cada actividad.');
       }
     }
@@ -139,16 +159,18 @@ export class PrivacyPage implements OnInit {
   purposeLabel(purpose: string) { return this.purposes.find(item => item.id === purpose)?.label ?? purpose; }
   retentionExample(purpose: string) { return this.purposes.find(item => item.id === purpose)?.retention ?? ''; }
   save(input: PrivacyDraft) {
-    this.run(this.api.save(input), result => { this.setDraft(result); this.notice.set('Borrador guardado.'); });
+    if (this.draftConflict()) return;
+    this.run(this.api.save(input), result => { this.setDraft(result, true); this.notice.set('Borrador guardado.'); }, true);
   }
   review(input: PrivacyDraft) {
     this.run(this.api.preview(input.fields), result => { this.preview.set(result); this.publishedConfirmed = false; });
   }
   publish(input: PrivacyDraft, preview: PrivacyPreview) {
+    if (this.draftConflict()) return;
     const copy = structuredClone(input);
     const confirmed = this.publishedConfirmed;
     this.run(this.api.save(copy).pipe(switchMap(saved => {
-      this.setDraft(saved);
+      this.setDraft(saved, true);
       return this.api.publish(saved.revision!, preview.hash, confirmed);
     })), result => {
       this.clearPreview();
@@ -156,7 +178,7 @@ export class PrivacyPage implements OnInit {
       this.refresh();
       this.loadHistory(0);
       this.notice.set(`Versión ${result.version.version} publicada.`);
-    });
+    }, true);
   }
   loadHistory(before: number) {
     this.api.history(before).pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -185,10 +207,13 @@ export class PrivacyPage implements OnInit {
     else this.openLegal(row.documentId);
   }
   private setLink(id: string | null) { this.buyerLink.set(id ? new URL(`/aviso-privacidad/${id}`, location.origin).href : ''); }
-  private run<T>(request: Observable<T>, next: (data: T) => void) {
+  private run<T>(request: Observable<T>, next: (data: T) => void, watchDraft = false) {
     this.busy.set(true); this.error.set(''); this.notice.set('');
     request.pipe(takeUntilDestroyed(this.destroy), finalize(() => this.busy.set(false)))
-      .subscribe({ next, error: (error: unknown) => this.error.set(privacyError(error)) });
+      .subscribe({ next, error: (error: unknown) => {
+        if (watchDraft && privacyErrorCode(error) === 'PRIVACY_DRAFT_STALE') this.draftConflict.set(true);
+        else this.error.set(privacyError(error));
+      } });
   }
 }
 

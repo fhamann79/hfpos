@@ -8,7 +8,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
 import { finalize, Observable } from 'rxjs';
 import { EnrollmentReview, PrivacyApi } from './privacy-api';
-import { privacyError } from './privacy-errors';
+import { privacyError, privacyErrorCode } from './privacy-errors';
 import { downloadLegal, legalSections } from './legal-documents';
 
 @Component({
@@ -26,15 +26,19 @@ import { downloadLegal, legalSections } from './legal-documents';
         <section class="privacy-result" data-testid="enrollment-next-action" aria-live="polite">
           <h2>Contraseña guardada</h2>
           @if (next === 'admin') {
-            <p>Tu parte como administrador está lista. No tienes que firmar documentos. Plataforma te avisará cuando pueda activar tu negocio.</p>
-            <a routerLink="/login">Ir al ingreso de HF One</a>
+            <p>Tu parte como administrador terminó. No te corresponde firmar. Podrás iniciar sesión cuando Plataforma active la empresa.</p>
+            <a routerLink="/login">Volver al inicio de sesión</a>
           } @else {
             @if (next === 'custody') {
-              <p>Plataforma debe confirmar contigo la entrega de la cuenta. Después podrás revisar y descargar los documentos con tu nueva contraseña.</p>
-            } @else { <p>Ya puedes revisar los documentos como representante.</p> }
-            <button pButton type="button" (click)="switchMode()">Revisar documentos</button>
+              <p>Plataforma debe confirmar contigo la entrega de la cuenta. Cuando se confirme la entrega, vuelve a Matriculación y elige «Soy representante y ya tengo contraseña propia».</p>
+            } @else {
+              <p>Ya puedes revisar los documentos como representante.</p>
+              <button pButton type="button" (click)="switchMode()">Revisar documentos</button>
+            }
           }
         </section>
+      } @else if (staleReview()) {
+        <button pButton type="button" data-testid="enrollment-review-current" (click)="reviewCurrent()">Revisar documentos vigentes</button>
       } @else if (!review()) {
       <form (ngSubmit)="submit()">
         <fieldset [disabled]="busy()">
@@ -110,6 +114,7 @@ export class PrivacyEnrollment {
   readonly status = signal('');
   readonly error = signal('');
   readonly busy = signal(false);
+  readonly staleReview = signal(false);
   readonly nextAction = signal<'admin' | 'custody' | 'documents' | null>(null);
   handoff = true;
   readonly sections = legalSections;
@@ -135,8 +140,14 @@ export class PrivacyEnrollment {
     this.status.set('');
     this.error.set('');
   }
+  reviewCurrent() {
+    this.staleReview.set(false);
+    this.handoff = false;
+    this.username = this.reviewedUsername;
+    this.error.set('');
+  }
   submit() {
-    if (this.busy() || !this.username.trim() || !this.password || (this.handoff && !this.newPasswordValid)) return;
+    if (this.busy() || this.staleReview() || !this.username.trim() || !this.password || (this.handoff && !this.newPasswordValid)) return;
     const username = this.username.trim();
     this.review.set(null);
     this.contract = this.policy = false;
@@ -154,18 +165,24 @@ export class PrivacyEnrollment {
     this.password = this.newPassword = this.newPasswordConfirmation = '';
   }
   confirm(review: EnrollmentReview) {
+    if (this.busy() || this.staleReview() || this.review() !== review || !this.confirmationPassword) return;
     const { contract, policy } = this;
     this.run(this.api.confirm(this.reviewedUsername, this.confirmationPassword, review, contract, policy), () => {
       this.review.set({ ...review, contractRecorded: review.contractRecorded || contract,
         policyReceived: review.policyReceived || policy });
       this.contract = this.policy = false;
       this.status.set('Confirmaciones registradas.');
+    }, error => {
+      if (privacyErrorCode(error) !== 'PRIVACY_REVIEW_STALE') return;
+      this.review.set(null);
+      this.contract = this.policy = false;
+      this.staleReview.set(true);
     });
     this.confirmationPassword = '';
   }
-  private run<T>(request: Observable<T>, success: (data: T) => void) {
+  private run<T>(request: Observable<T>, success: (data: T) => void, fail?: (error: unknown) => void) {
     this.busy.set(true); this.error.set(''); this.status.set('');
     request.pipe(takeUntilDestroyed(this.destroy), finalize(() => this.busy.set(false)))
-      .subscribe({ next: success, error: (error: unknown) => this.error.set(privacyError(error)) });
+      .subscribe({ next: success, error: (error: unknown) => { fail?.(error); this.error.set(privacyError(error)); } });
   }
 }

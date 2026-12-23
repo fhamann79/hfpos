@@ -51,6 +51,18 @@
           @if (draft(); as currentDraft) {
             <fieldset [disabled]="busy()">
               <legend>Preparar el aviso</legend>
+              @if (draftConflict()) {
+                <div role="alert" data-testid="privacy-draft-conflict">
+                  <p>Otra persona guardó una versión más reciente. Tus cambios siguen aquí.</p>
+                  @if (confirmDraftReload()) {
+                    <p>Si cargas el borrador vigente, perderás los cambios locales que no se guardaron.</p>
+                    <button pButton type="button" (click)="loadDraft()">Descartar cambios y cargar vigente</button>
+                    <button pButton outlined type="button" (click)="confirmDraftReload.set(false)">Conservar mis cambios</button>
+                  } @else {
+                    <button pButton outlined type="button" (click)="confirmDraftReload.set(true)">Cargar borrador vigente</button>
+                  }
+                </div>
+              }
               <ol class="privacy-progress" aria-label="Etapas del aviso">
                 @for (title of steps; track title; let i = $index) {
                   <li [attr.aria-current]="i === step ? 'step' : null">{{ title }}</li>
@@ -99,9 +111,16 @@
                         <option value="yes">Sí</option>
                       </select>
                     </label>
+                    @if (transferDetails[audience.id].prior && transfer[audience.id] !== 'no') {
+                      <p>Texto del borrador anterior (para consulta)</p>
+                      <div class="privacy-document">{{ transferDetails[audience.id].prior }}</div>
+                    }
                     @if (transfer[audience.id] === 'yes') {
-                      <label>Países y medidas de protección
-                        <textarea [(ngModel)]="currentDraft.fields[audience.id].transfers" (ngModelChange)="clearPreview()" maxlength="1000"></textarea>
+                      <label>¿En qué países?
+                        <textarea [(ngModel)]="transferDetails[audience.id].countries" (ngModelChange)="updateTransfer(currentDraft.fields, audience.id)" maxlength="360"></textarea>
+                      </label>
+                      <label>¿Qué medidas protegen los datos?
+                        <textarea [(ngModel)]="transferDetails[audience.id].measures" (ngModelChange)="updateTransfer(currentDraft.fields, audience.id)" maxlength="595"></textarea>
                       </label>
                     }
                     @if (selection()[audience.id].includes('other')) {
@@ -124,7 +143,7 @@
                 @if (step > 0) { <button pButton outlined type="button" (click)="goToStep(step - 1)">Atrás</button> }
                 @if (step < 3) { <button pButton type="button" data-testid="privacy-wizard-next" (click)="nextStep(currentDraft)">Continuar</button> }
                 @else { <button pButton type="button" [outlined]="!!preview()" (click)="review(currentDraft)">Vista previa</button> }
-                <button pButton outlined type="button" (click)="save(currentDraft)">Guardar borrador</button>
+                <button pButton outlined type="button" [disabled]="draftConflict()" (click)="save(currentDraft)">Guardar borrador</button>
               </div>
               @if (preview(); as generated) {
                 <div class="privacy-grid">
@@ -134,7 +153,7 @@
                 <label class="privacy-check"><input type="checkbox" [(ngModel)]="publishedConfirmed" />
                   Confirmo las finalidades, bases, conservación y que el aviso para compradores solo contiene datos destinados a publicarse.
                 </label>
-                <button pButton type="button" [disabled]="!publishedConfirmed" (click)="publish(currentDraft, generated)">Publicar ambos avisos</button>
+                <button pButton type="button" [disabled]="!publishedConfirmed || draftConflict()" (click)="publish(currentDraft, generated)">Publicar ambos avisos</button>
               }
             </fieldset>
           }

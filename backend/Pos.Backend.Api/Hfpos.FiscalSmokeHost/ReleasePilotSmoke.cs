@@ -118,8 +118,10 @@ internal static class ReleasePilotSmoke
         Assert.False(status.SeparateInitialAdmin);
         Assert.False(status.InitialAdminPasswordReady);
         Assert.False(representation.HandoffComplete);
-        await SendNoContentAsync(tenant, HttpMethod.Post, "/api/privacy/enrollment/handoff",
+        var handoff = await PostAsync<PrivacyHandoffResult>(tenant, "/api/privacy/enrollment/handoff",
             new PrivacyHandoffRequest("pilot-tenant", TenantInitialPassword, TenantPassword, TenantPassword));
+        Assert.True(handoff.ReviewDocuments);
+        Assert.False(handoff.WaitForCustody);
         var review = await PostAsync<PrivacyEnrollmentReview>(tenant, "/api/privacy/enrollment/review",
             new PrivacyReviewRequest("pilot-tenant", TenantPassword));
         Assert.Equal(legal.Id, review.Document.Id);
