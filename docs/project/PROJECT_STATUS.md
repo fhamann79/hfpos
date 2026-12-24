@@ -1,10 +1,12 @@
-# Estado verificable: 16 de diciembre de 2026
+# Estado verificable: 24 de diciembre de 2026
 
 ## Código y publicación
 
-[#193](https://github.com/fhamann79/hfpos/issues/193) autorizado para desarrollo
-R3 después de RC15, [sin integración ni publicación acreditada](PRIVACY_OPERATIONS.md).
-La activación real exige revisión jurídica de textos y autorización R4 propias.
+[#193](https://github.com/fhamann79/hfpos/issues/193) · [PR #208](https://github.com/fhamann79/hfpos/pull/208) integrado en [`7fa6381`](https://github.com/fhamann79/hfpos/commit/7fa63814ea5982a333cec320745998f8a4c91780).
+Fernando aceptó el recorrido sintético y la experiencia de uso del HEAD
+`74e4f8c6b1c6c5acf917691a07f41185d288fec5`. [Evidencia R3](https://github.com/fhamann79/hfpos/pull/208#issuecomment-8036714433)
+y [operación](PRIVACY_OPERATIONS.md). Pendientes la aprobación de los textos jurídicos definitivos y la verificación de proveedores, ubicaciones, accesos y garantías de tratamiento de datos.
+La publicación real, la release y el despliegue requieren autorización propia.
 
 **RC15 publicada y desplegada como corrección de seguridad.**
 [`v0.1.0-rc.15`](https://github.com/fhamann79/hfpos/tree/v0.1.0-rc.15) apunta a

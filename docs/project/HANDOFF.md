@@ -31,8 +31,9 @@ conserva `AdminUsersRead`; muestra razón social y estructura con
 comercial o razón social más RUC con `FiscalSettingsRead`. Las asignaciones
 no cambian y la falta de etiquetas no impide listar. El lote se desplegó en
 RC14. [#193 (datos personales)](https://github.com/fhamann79/hfpos/issues/193)
-está en corrección R3 en el PR #208 tras aceptación no conforme, sin merge,
-release ni producción. La matrícula usa tres etapas, separa las acciones tras
+quedó integrado y aceptado en sintético por [#208](https://github.com/fhamann79/hfpos/pull/208).
+Pendientes la aprobación de los textos jurídicos definitivos y la verificación de proveedores, ubicaciones, accesos y garantías de tratamiento de datos.
+Sin release ni despliegue. La matrícula usa tres etapas, separa las acciones tras
 la entrega por cuenta y aísla al representante exclusivamente contractual del
 acceso comercial. La edición de avisos sigue cuatro etapas guiadas. Consultar
 [flujos, migraciones, gates y recorrido sintético](PRIVACY_OPERATIONS.md)

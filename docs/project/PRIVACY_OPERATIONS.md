@@ -1,9 +1,10 @@
 # #193: privacidad, matrícula y regularización
 
-[Alcance aprobado](https://github.com/fhamann79/hfpos/issues/193). R3. Pendiente de
-aceptación humana pre-merge de la experiencia de uso. La aceptación funcional
-del recorrido anterior se conserva como evidencia acotada. No habilita
-producción. Los [textos de trabajo](PRIVACY_LEGAL_DRAFTS.md) no son publicables.
+[Alcance aprobado](https://github.com/fhamann79/hfpos/issues/193). R3.
+[PR #208](https://github.com/fhamann79/hfpos/pull/208) integrado en [`7fa6381`](https://github.com/fhamann79/hfpos/commit/7fa63814ea5982a333cec320745998f8a4c91780). Fernando confirmó VALIDADO OK para el HEAD
+`74e4f8c6b1c6c5acf917691a07f41185d288fec5` en el laboratorio sintético.
+Pendientes la aprobación de los textos jurídicos definitivos y la verificación de proveedores, ubicaciones, accesos y garantías de tratamiento de datos.
+Sin autorización de release ni de despliegue. Los [textos de trabajo](PRIVACY_LEGAL_DRAFTS.md) no son publicables.
 
 ## Responsabilidades y operación
 
@@ -192,9 +193,9 @@ barrera en una sesión operativa.
 - No cambia SMTP, SRI, caja, venta ni inventario. No usar factura o correo
   real para el smoke. No incluye notificaciones manuales ni alertas operativas.
 
-## Única validación humana pre-merge (sintética)
+## Recorrido de referencia para validación sintética
 
-1. En Firefox y Chromium, abrir Privacidad y pulsar **Editar borrador**.
+1. En Firefox y Chromium, entrar en Privacidad y abrir el asistente de avisos.
    Editar ambas audiencias, previsualizar, guardar y publicar. Comprobar que
    no se bloquea y que historial y enlace público muestran la versión exacta.
    Marcar un aviso de la campana como leído (bandeja opaca) y verificar que
