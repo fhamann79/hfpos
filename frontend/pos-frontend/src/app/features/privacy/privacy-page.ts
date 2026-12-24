@@ -128,7 +128,7 @@ export class PrivacyPage implements OnInit {
       this.openLinkedDocument(params.get('aviso'));
     });
     this.route?.fragment.pipe(takeUntilDestroyed(this.destroy)).subscribe(fragment => {
-      if (this.self() && fragment) this.focusSection(fragment);
+      if (this.self() && fragment) this.followSection(fragment);
     });
   }
   refresh(initial = false) {
@@ -166,6 +166,29 @@ export class PrivacyPage implements OnInit {
       next: value => this.setLink(value.publicId), error: (error: unknown) => this.error.set(privacyError(error)),
     });
   }
+  private pendingSection: string | null = null;
+
+  private followSection(id: string) {
+    if (!['regularizacion', 'constancias', 'avisos-del-negocio'].includes(id)) {
+      this.focusSection(id);
+      return;
+    }
+    if (this.busy()) return;
+    this.visibleNotice.set(null);
+    this.visibleLegal.set(null);
+    this.published.set(null);
+    if (this.draft()) {
+      this.pendingSection = id;
+      this.confirmClose.set(false);
+      this.closeEditor();
+      return;
+    }
+    this.focusSection(id);
+  }
+  cancelClose() {
+    this.pendingSection = null;
+    this.confirmClose.set(false);
+  }
   private focusSection(id: string) {
     if (!['mis-avisos', 'avisos-del-negocio', 'constancias', 'regularizacion', 'lectura-aviso', 'avisos-publicados'].includes(id)) return;
     globalThis.requestAnimationFrame?.(() => {
@@ -191,6 +214,7 @@ export class PrivacyPage implements OnInit {
   closeEditor() {
     if (this.editorDirty() && !this.confirmClose()) {
       this.confirmClose.set(true);
+      if (this.pendingSection) globalThis.requestAnimationFrame?.(() => this.host?.nativeElement.querySelector<HTMLElement>('#confirm-exit')?.focus());
       return;
     }
     this.draft.set(null);
@@ -200,7 +224,9 @@ export class PrivacyPage implements OnInit {
     this.confirmDraftReload.set(false);
     this.error.set('');
     this.notice.set('');
-    this.focusSection('avisos-del-negocio');
+    const target = this.pendingSection ?? 'avisos-del-negocio';
+    this.pendingSection = null;
+    this.focusSection(target);
   }
   finishPublication() {
     this.published.set(null);

@@ -1,12 +1,36 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PrivacyApi, PrivacyFields } from './privacy-api';
 import { PrivacyPage } from './privacy-page';
 
 describe('assisted notice template', () => {
+  it('protects unsaved edits when a notification opens a different section', () => {
+    const fragment = new Subject<string>();
+    const queryParamMap = convertToParamMap({});
+    const api = { self: () => of({ canManage: false, policy: null, notice: null }), history: () => of([]) };
+    TestBed.configureTestingModule({ providers: [
+      { provide: ActivatedRoute, useValue: { fragment, queryParamMap: of(queryParamMap), snapshot: { queryParamMap } } },
+      { provide: PrivacyApi, useValue: api },
+    ] });
+    const page = TestBed.runInInjectionContext(() => new PrivacyPage());
+    page.ngOnInit();
+    const blank = { collection: '', recipients: '', transfers: '', otherInformation: '' };
+    const draft = { revision: null, fields: { controllerName: 'Synthetic', rightsContact: '',
+      users: { ...blank }, buyers: { ...blank }, purposes: [] } };
+    page.draft.set(draft);
+    page.clearPreview();
+    fragment.next('regularizacion');
+    expect(page.confirmClose()).toBe(true);
+    page.cancelClose();
+    expect(page.draft()).toBe(draft);
+    fragment.next('constancias');
+    page.closeEditor();
+    expect(page.draft()).toBeNull();
+  });
+
   it('stabilizes the real editor after loading, selecting purposes and previewing without repeat requests', async () => {
     const blank = { collection: '', recipients: '', transfers: '', otherInformation: '' };
     const draft = { revision: null, fields: { controllerName: 'Synthetic shop', rightsContact: '',

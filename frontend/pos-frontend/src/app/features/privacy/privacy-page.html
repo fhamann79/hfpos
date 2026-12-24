@@ -86,11 +86,11 @@
           <button pButton outlined type="button" [disabled]="busy()" (click)="closeEditor()">Salir del asistente</button>
         </header>
         @if (confirmClose()) {
-          <div class="feedback" role="status">
+          <div class="feedback" role="status" id="confirm-exit" tabindex="-1">
             <p>Si sales ahora, se perderán los cambios que no hayas guardado.</p>
             <div class="privacy-actions">
               <button pButton outlined type="button" (click)="closeEditor()">Salir sin guardar</button>
-              <button pButton type="button" (click)="confirmClose.set(false)">Seguir editando</button>
+              <button pButton type="button" (click)="cancelClose()">Seguir editando</button>
             </div>
           </div>
         }
