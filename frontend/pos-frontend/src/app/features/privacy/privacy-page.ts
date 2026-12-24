@@ -186,6 +186,9 @@ export class PrivacyPage implements OnInit {
     this.focusSection(id);
   }
   cancelClose() {
+    if (this.pendingSection && this.route?.snapshot.fragment === this.pendingSection) {
+      void this.router?.navigate([], { relativeTo: this.route, queryParamsHandling: 'preserve', replaceUrl: true });
+    }
     this.pendingSection = null;
     this.confirmClose.set(false);
   }
