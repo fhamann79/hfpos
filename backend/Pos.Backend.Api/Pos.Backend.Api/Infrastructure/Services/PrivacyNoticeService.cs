@@ -30,11 +30,18 @@ public sealed class PrivacyNoticeService(PosDbContext db, IOperationalContextAcc
     {
         var actor = await accessor.GetRequiredContextAsync();
         await RequireAsync(actor, AppPermissions.PrivacyNoticeManage);
-        var draft = await db.PrivacyNoticeDrafts.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == actor.CompanyId);
-        if (draft is not null) return new(draft.Revision, ReadFields(draft));
+        var draft = await db.PrivacyNoticeDrafts.AsNoTracking()
+            .Where(x => x.CompanyId == actor.CompanyId)
+            .Select(x => new
+            {
+                Draft = x,
+                Pending = !db.PrivacyNotices.Any(n => n.CompanyId == x.CompanyId && n.DraftRevision == x.Revision)
+            })
+            .SingleOrDefaultAsync();
+        if (draft is not null) return new(draft.Draft.Revision, ReadFields(draft.Draft), draft.Pending);
         var name = await db.Companies.Where(x => x.Id == actor.CompanyId).Select(x => x.TradeName ?? x.Name).SingleAsync();
         var blank = new PrivacyAudience("", "", "", "");
-        return new(null, new(name, "", blank, blank, []));
+        return new(null, new(name, "", blank, blank, []), false);
     }
 
     public async Task<PrivacyDraftView> SaveDraftAsync(PrivacyDraftInput input)

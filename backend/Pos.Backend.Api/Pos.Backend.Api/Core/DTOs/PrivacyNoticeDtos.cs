@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Pos.Backend.Api.Core.DTOs;
 
 public sealed record PrivacyPurpose(string Audience, string Purpose, string Basis, string Retention);
@@ -5,7 +7,8 @@ public sealed record PrivacyAudience(string Collection, string Recipients, strin
 public sealed record PrivacyNoticeFields(string ControllerName, string RightsContact, PrivacyAudience Users,
     PrivacyAudience Buyers, IReadOnlyList<PrivacyPurpose> Purposes);
 public sealed record PrivacyDraftInput(Guid? Revision, PrivacyNoticeFields Fields);
-public sealed record PrivacyDraftView(Guid? Revision, PrivacyNoticeFields Fields);
+public sealed record PrivacyDraftView(Guid? Revision, PrivacyNoticeFields Fields,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PendingPublication = null);
 public sealed record PrivacyPublishInput(Guid Revision, string PreviewHash, bool Confirmed);
 public sealed record PrivacyNoticePreview(string UsersText, string BuyersText, string Hash);
 public sealed record PrivacyNoticeVersion(int Version, DateTime PublishedAt, string UsersText, string? BuyersText);

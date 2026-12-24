@@ -162,12 +162,14 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         var outsider = Notices(db, second.OperationalContext);
         Assert.Equal(403, (await Assert.ThrowsAsync<PlatformException>(() => outsider.DraftAsync())).StatusCode);
         var blank = await tenant.DraftAsync();
+        Assert.False(blank.PendingPublication);
         Assert.Empty(blank.Fields.Purposes);
         Assert.Equal("", blank.Fields.RightsContact);
 
         var fields = Fields();
         var input = new PrivacyDraftInput(null, fields with { Buyers = fields.Buyers with { OtherInformation = "" } });
         var draft = await tenant.SaveDraftAsync(input);
+        Assert.True((await tenant.DraftAsync()).PendingPublication);
         Assert.Null(await tenant.PublicIdAsync());
         var preview = await tenant.PreviewAsync(draft.Fields);
         Assert.DoesNotContain("users only", preview.BuyersText);
@@ -181,6 +183,7 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         var versions = await Task.WhenAll(PublishAsync(), PublishAsync());
         Assert.Equal(versions[0], versions[1]);
         Assert.Equal(1, await db.PrivacyNotices.CountAsync());
+        Assert.False((await tenant.DraftAsync()).PendingPublication);
         Assert.Equal(404, (await Assert.ThrowsAsync<PlatformException>(() => outsider.VersionAsync(1))).StatusCode);
         Assert.Equal(409, (await Assert.ThrowsAsync<PlatformException>(() => outsider.ReceiveAsync(1, false, true))).StatusCode);
         Assert.Equal(preview.BuyersText, (await outsider.BuyersAsync(versions[0].PublicId)).Text);
@@ -204,6 +207,7 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         Assert.True(await db.Companies.AllAsync(x => x.IsActive));
 
         var updated = await tenant.SaveDraftAsync(new(draft.Revision, draft.Fields with { RightsContact = "derechos2@test.local" }));
+        Assert.True((await tenant.DraftAsync()).PendingPublication);
         Assert.Equal(preview.UsersText, (await tenant.VersionAsync(1)).UsersText);
         await tenant.PublishAsync(new(updated.Revision!.Value, (await tenant.PreviewAsync(updated.Fields)).Hash, true));
         Assert.Equal(2, (await outsider.BuyersAsync(versions[0].PublicId)).Version);

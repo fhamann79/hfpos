@@ -8,7 +8,7 @@ export interface PrivacyAudience { collection: string; recipients: string; trans
 export interface PrivacyFields {
   controllerName: string; rightsContact: string; users: PrivacyAudience; buyers: PrivacyAudience; purposes: PrivacyPurpose[];
 }
-export interface PrivacyDraft { revision: string | null; fields: PrivacyFields }
+export interface PrivacyDraft { revision: string | null; fields: PrivacyFields; pendingPublication?: boolean }
 export interface PrivacyPreview { usersText: string; buyersText: string; hash: string }
 export interface NoticeSummary { version: number; publishedAt: string }
 export interface NoticeVersion extends NoticeSummary { usersText: string; buyersText: string | null }

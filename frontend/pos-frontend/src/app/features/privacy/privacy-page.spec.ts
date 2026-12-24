@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PrivacyApi, PrivacyFields } from './privacy-api';
 import { PrivacyPage } from './privacy-page';
@@ -23,7 +23,7 @@ describe('assisted notice template', () => {
     fixture.autoDetectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const button = (label: string) => Array.from(host.querySelectorAll('button')).find(b => b.textContent?.trim() === label)!;
-    button('Editar borrador').click();
+    button('Configurar avisos').click();
     await fixture.whenStable();
     const step = () => host.querySelector('[data-testid="privacy-wizard-step"]')?.textContent;
     const input = (node: HTMLInputElement | HTMLTextAreaElement, value: string) => {
@@ -42,8 +42,9 @@ describe('assisted notice template', () => {
     const retained = fixture.componentInstance.selection().users;
     fixture.detectChanges();
     expect(fixture.componentInstance.selection().users).toBe(retained);
+    expect(host.textContent).not.toContain('Describe la otra actividad');
     for (const [index, purpose, example] of [
-      [2, 'sale', 'Hasta completar la entrega solicitada.'],
+      [0, 'sale', 'Hasta completar la entrega solicitada.'],
       [0, 'accounts', 'Mientras la cuenta esté activa.'],
     ] as const) {
       host.querySelectorAll<HTMLInputElement>('fieldset input[type="checkbox"]')[index].click();
@@ -69,9 +70,13 @@ describe('assisted notice template', () => {
     await fixture.whenStable();
     expect(host.textContent).toContain('Buyers notice');
     expect(api.preview).toHaveBeenCalledWith(expect.objectContaining({
-      buyers: expect.objectContaining({ transfers: 'No realizamos transferencias internacionales de estos datos.', otherInformation: '' }),
+      buyers: expect.objectContaining({ transfers: 'En sus operaciones propias, el negocio no envía estos datos ni permite su acceso desde otro país.', otherInformation: '' }),
     }));
-    for (const spy of Object.values(api)) expect(spy).toHaveBeenCalledTimes(1);
+    expect(api.draft).toHaveBeenCalledTimes(2); // Overview and explicit opening of the latest draft.
+    expect(api.history).toHaveBeenCalledTimes(1);
+    expect(api.self).toHaveBeenCalledTimes(1);
+    expect(api.preview).toHaveBeenCalledTimes(1);
+    expect(api.link).not.toHaveBeenCalled();
   });
   it('keeps suggested bases and retention unselected and invalidates a prior preview when an audience changes', () => {
     TestBed.configureTestingModule({ providers: [{ provide: PrivacyApi, useValue: {} }] });
@@ -147,6 +152,65 @@ describe('assisted notice template', () => {
     page.updateTransfer(draft.fields, 'buyers');
     page.nextStep(draft);
     expect(page.step).toBe(2);
-    expect(draft.fields.buyers.transfers).toBe('Países: País sintético\nMedidas de protección: Medida declarada');
+    expect(draft.fields.buyers.transfers).toBe('Operaciones propias del negocio.\nPaíses: País sintético\nMedidas de protección: Medida declarada');
+  });
+  it('ends the editor only after a real publication response and retains links to the published version', async () => {
+    const blank = { collection: '', recipients: '', transfers: '', otherInformation: '' };
+    const draft = { revision: 'r1', pendingPublication: true, fields: { controllerName: 'Synthetic shop', rightsContact: 'synthetic',
+      users: { ...blank }, buyers: { ...blank }, purposes: [] } };
+    const preview = { usersText: 'Users notice', buyersText: 'Buyers notice', hash: 'preview' };
+    const result = { version: { version: 5, publishedAt: '2026-12-20T12:00:00Z' }, publicId: 'synthetic' };
+    const publish = new Subject<typeof result>();
+    const api = {
+      self: vi.fn(() => of({ canManage: true, policy: null, notice: null, canReadEvidence: false })),
+      history: vi.fn(() => of([])), draft: vi.fn(() => of(draft)), save: vi.fn(() => of(draft)),
+      publish: vi.fn(() => publish),
+      notice: vi.fn(() => of({ ...result.version, usersText: 'Published internal', buyersText: 'Published public' })),
+    };
+    TestBed.configureTestingModule({ imports: [PrivacyPage], providers: [
+      provideRouter([]), { provide: PrivacyApi, useValue: api },
+    ] });
+    const fixture = TestBed.createComponent(PrivacyPage);
+    fixture.autoDetectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const page = fixture.componentInstance;
+    const button = (label: string) => Array.from(host.querySelectorAll('button')).find(b => b.textContent?.trim() === label)!;
+    button('Continuar borrador').click();
+    page.goToStep(3);
+    page.preview.set(preview);
+    page.publishedConfirmed = true;
+    fixture.detectChanges();
+    button('Publicar ambos avisos').click();
+    fixture.detectChanges();
+    expect(host.textContent).not.toContain('Avisos publicados correctamente');
+    expect(page.draft()).not.toBeNull();
+    publish.next(result);
+    publish.complete();
+    await fixture.whenStable();
+    expect(host.textContent).toContain('Avisos publicados correctamente');
+    expect(host.textContent).toContain('Versión 5');
+    expect(page.draft()).toBeNull();
+    expect(page.buyerLink()).toContain('/aviso-privacidad/synthetic');
+    button('Ver aviso interno').click();
+    await fixture.whenStable();
+    expect(api.notice).toHaveBeenCalledWith(5);
+    expect(host.textContent).toContain('Published internal');
+    expect(host.textContent).not.toContain('Published public');
+  });
+
+  it('retains old supplemental notes without requiring another activity and excludes inactive new descriptions', () => {
+    const buyers = { collection: 'Contact', recipients: 'Staff', transfers: '', otherInformation: 'Old note' };
+    const draft = { revision: 'r1', fields: { controllerName: 'Synthetic', rightsContact: 'synthetic',
+      buyers, users: { ...buyers }, purposes: [] } };
+    TestBed.configureTestingModule({ providers: [{ provide: PrivacyApi, useValue: { draft: () => of(draft) } }] });
+    const page = TestBed.runInInjectionContext(() => new PrivacyPage());
+    page.loadDraft();
+    page.choose(draft.fields, 'buyers', ['other']);
+    expect(buyers.otherInformation).toBe('Old note');
+    buyers.otherInformation = 'Temporary description';
+    page.choose(draft.fields, 'buyers', ['sale']);
+    expect(buyers.otherInformation).toBe('Old note');
+    page.choose(draft.fields, 'buyers', ['sale', 'other']);
+    expect(buyers.otherInformation).toBe('Temporary description');
   });
 });
