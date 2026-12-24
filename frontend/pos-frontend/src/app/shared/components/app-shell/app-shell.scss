@@ -147,7 +147,8 @@
     z-index: 20;
   }
 
-  .app-shell:has(app-inventory-page) > .sidebar {
+  .app-shell:has(app-inventory-page) > .sidebar,
+  .app-shell:has(app-privacy-page) > .sidebar {
     position: static;
   }
 }

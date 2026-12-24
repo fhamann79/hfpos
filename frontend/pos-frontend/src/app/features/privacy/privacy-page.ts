@@ -57,7 +57,7 @@ const ownTransfersHeading = 'Operaciones propias del negocio.';
 const ownTransferDetails = /^Operaciones propias del negocio\.\nPaíses: ([^\n]+)\nMedidas de protección: ([\s\S]+)$/;
 
 @Component({
-  standalone: true, imports: [DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule, PrivacyNoticeDocument],
+  selector: 'app-privacy-page', standalone: true, imports: [DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule, PrivacyNoticeDocument],
   styleUrls: ['./privacy.scss', './privacy-commerce.scss'], templateUrl: './privacy-page.html',
 })
 export class PrivacyPage implements OnInit {
