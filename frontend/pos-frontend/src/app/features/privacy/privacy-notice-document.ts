@@ -11,7 +11,7 @@ const sectionPrefixes = [
 export function noticeHeading(text: string): { title: string; business: string } | null {
   const [title, blank, responsible] = text.split(/\r?\n/, 4);
   const prefix = 'Responsable del tratamiento: ';
-  if (![ 'Aviso de privacidad para compradores', 'Aviso de privacidad para usuarios' ].includes(title)
+  if (!['Aviso de privacidad para compradores', 'Aviso de privacidad para usuarios'].includes(title)
     || blank !== '' || !responsible?.startsWith(prefix)) return null;
   return { title, business: responsible.slice(prefix.length) };
 }
@@ -21,7 +21,7 @@ export function noticeHeading(text: string): { title: string; business: string }
   template: `
     <div class="document">
       @for (block of blocks(); track $index) {
-        @if (block.heading) { <h3>{{ block.heading }}</h3> }
+        @if (block.heading) { <p class="section-heading" role="heading" [attr.aria-level]="headingLevel()">{{ block.heading }}</p> }
         @if (block.body) { <p>{{ block.body }}</p> }
       }
     </div>
@@ -29,13 +29,14 @@ export function noticeHeading(text: string): { title: string; business: string }
   styles: `
     :host { display: block; min-inline-size: 0; }
     .document { color: #253238; line-height: 1.65; overflow-wrap: anywhere; }
-    h3 { margin: 1.35rem 0 .35rem; font-size: 1rem; color: #176340; }
+    .section-heading { font-weight: 700; margin: 1.35rem 0 .35rem; font-size: 1rem; color: #176340; }
     p { margin: 0 0 .9rem; white-space: pre-wrap; }
     p:last-child { margin-block-end: 0; }
   `,
 })
 export class PrivacyNoticeDocument {
   readonly text = input.required<string>();
+  readonly headingLevel = input(4);
   readonly omitHeading = input(false);
   readonly blocks = computed(() => {
     const text = this.text();

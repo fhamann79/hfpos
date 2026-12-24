@@ -20,10 +20,11 @@ import { PlatformApi } from '../../modules/platform/platform-api.service';
       <a routerLink="/platform/tenants">Volver a empresas</a>
       @if (companyId) {
         @if (activatedCompany(); as company) {
-          <section class="privacy-result" data-testid="activation-success" role="status">
-            <h1 #activatedHeading tabindex="-1">{{ company }} está activa</h1>
-            <p>Verificaste las cuentas, la representación y los documentos aplicables. El administrador ya puede iniciar sesión con su contraseña personal.</p>
-            <div class="privacy-actions"><a routerLink="/login">Abrir ingreso de HF One</a><a routerLink="/platform/tenants">Volver al listado de empresas</a></div>
+          <section class="enrollment-card enrollment-next" data-testid="activation-success" aria-labelledby="activation-heading">
+            <p class="privacy-step">Matrícula completada</p>
+            <h1 id="activation-heading" #activatedHeading tabindex="-1">Empresa activada</h1>
+            <p role="status" class="enrollment-feedback"><strong>{{ company }}</strong> ya puede operar. Su administrador puede iniciar sesión con su contraseña personal.</p>
+            <div class="privacy-actions"><a pButton routerLink="/platform/tenants">Volver al listado de empresas</a><a routerLink="/login">Abrir el inicio de sesión del comercio</a></div>
           </section>
         } @else if (data(); as state) {
           <header class="enrollment-header">

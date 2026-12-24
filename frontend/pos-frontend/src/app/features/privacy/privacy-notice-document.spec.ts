@@ -11,7 +11,7 @@ describe('privacy notice presentation', () => {
     fixture.componentRef.setInput('omitHeading', true);
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
-    expect(host.querySelectorAll('h3')).toHaveLength(2);
+    expect(host.querySelectorAll('[role=heading]')).toHaveLength(2);
     expect(host.textContent).toContain('<script>ejemplo</script>');
     expect(host.querySelector('script')).toBeNull();
   });

@@ -22,7 +22,7 @@ import { PrivacyNoticeDocument, noticeHeading } from './privacy-notice-document'
             }
             <p class="metadata">Versión {{ notice.version }} · Publicado el {{ notice.publishedAt | date:'dd/MM/yyyy' }}</p>
           </header>
-          <app-privacy-notice-document [text]="notice.text" [omitHeading]="!!heading()" />
+          <app-privacy-notice-document [text]="notice.text" [omitHeading]="!!heading()" [headingLevel]="2" />
         </article>
       } @else {
         <h1>{{ platform ? 'Política de privacidad de HF One' : 'Aviso de privacidad para compradores' }}</h1>
