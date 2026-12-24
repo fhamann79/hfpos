@@ -87,6 +87,32 @@ describe('limited privacy enrollment', () => {
     expect(component.error()).toContain('confirmar la entrega');
   });
 
+  it('ends the representative task only when the required confirmations are registered', () => {
+    const fixture = TestBed.createComponent(PrivacyEnrollment);
+    const actor = fixture.componentInstance;
+    actor.switchMode();
+    actor.username = 'synthetic-representative';
+    actor.password = 'synthetic-personal';
+    actor.submit();
+    actor.policy = true;
+    actor.confirmationPassword = 'synthetic-personal';
+    actor.confirm(review);
+    fixture.detectChanges();
+
+    const view: HTMLElement = fixture.nativeElement;
+    expect(view.textContent).toContain('Falta la aceptación contractual.');
+    expect(view.textContent).not.toContain('Finalizar y salir de Matriculación');
+
+    actor.contract = true;
+    actor.confirmationPassword = 'synthetic-personal';
+    actor.confirm(actor.review()!);
+    fixture.detectChanges();
+    expect(view.textContent).toContain('Documentos registrados correctamente');
+    expect(view.textContent).toContain('Finalizar y salir de Matriculación');
+    expect(view.querySelector('#enrollment-confirm')).toBeNull();
+    expect(view.textContent).toContain('Descargar');
+  });
+
   it('drops stale checks and returns the same actor directly to document review', () => {
     component.switchMode();
     component.username = 'synthetic-representative';
