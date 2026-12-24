@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { finalize, Observable, switchMap } from 'rxjs';
@@ -119,9 +119,14 @@ export class PrivacyPage implements OnInit {
   hasMoreHistory = false;
   historyCursor = 0;
 
+  private readonly router = inject(Router, { optional: true });
+
   ngOnInit() {
     this.refresh(true);
     this.loadHistory(0);
+    this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
+      this.openLinkedDocument(params.get('aviso'));
+    });
     this.route?.fragment.pipe(takeUntilDestroyed(this.destroy)).subscribe(fragment => {
       if (this.self() && fragment) this.focusSection(fragment);
     });
@@ -141,9 +146,20 @@ export class PrivacyPage implements OnInit {
         }
         const fragment = this.route?.snapshot.fragment;
         if (fragment) this.focusSection(fragment);
+        this.openLinkedDocument(this.route?.snapshot.queryParamMap.get('aviso') ?? null);
       },
       error: (error: unknown) => this.error.set(privacyError(error)),
     });
+  }
+  private openLinkedDocument(kind: string | null) {
+    const status = this.self();
+    if (!status || this.busy()) return;
+    if (kind === 'politica' && status.policy && this.visibleLegal()?.id !== status.policy.id) {
+      this.openLegal(status.policy.id);
+    }
+    if (kind === 'comercio' && status.notice && this.visibleNotice()?.version !== status.notice.version) {
+      this.openNotice(status.notice.version, 'users');
+    }
   }
   private loadLink() {
     this.api.link().pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -355,6 +371,10 @@ export class PrivacyPage implements OnInit {
   closeDocument() {
     this.visibleNotice.set(null);
     this.visibleLegal.set(null);
+    if (this.route?.snapshot.queryParamMap.has('aviso')) {
+      void this.router?.navigate([], { relativeTo: this.route, queryParams: { aviso: null }, queryParamsHandling: 'merge',
+        preserveFragment: true, replaceUrl: true });
+    }
     this.error.set('');
     this.notice.set('');
     this.focusSection(this.published() ? 'avisos-publicados' : 'mis-avisos');
@@ -390,31 +410,5 @@ export class PrivacyPage implements OnInit {
         if (watchDraft && privacyErrorCode(error) === 'PRIVACY_DRAFT_STALE') this.draftConflict.set(true);
         else this.error.set(privacyError(error));
       } });
-  }
-}
-
-@Component({
-  standalone: true, imports: [DatePipe], styleUrl: './privacy.scss',
-  template: `
-    <main class="privacy-standalone">
-      <h1>{{ platform ? 'Política de privacidad de HF One' : 'Privacidad del comercio' }}</h1>
-      @if (document(); as notice) {
-        <p>Versión {{ notice.version }} · {{ notice.publishedAt | date:'dd/MM/yyyy' }}</p>
-        <div class="privacy-document">{{ notice.text }}</div>
-      } @else { <p role="status">{{ error() || 'Cargando aviso…' }}</p> }
-    </main>
-  `,
-})
-export class PrivacyBuyers implements OnInit {
-  private readonly api = inject(PrivacyApi);
-  private readonly route = inject(ActivatedRoute);
-  private readonly destroy = inject(DestroyRef);
-  readonly document = signal<PublicPrivacyDocument | null>(null);
-  readonly error = signal('');
-  readonly platform = this.route.snapshot.data['platform'] === true;
-  ngOnInit() {
-    const request = this.platform ? this.api.publicPolicy() : this.api.buyers(this.route.snapshot.paramMap.get('id') ?? '');
-    request.pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: doc => this.document.set(doc), error: (error: unknown) => this.error.set(privacyError(error)) });
   }
 }

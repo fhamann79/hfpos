@@ -173,6 +173,8 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         Assert.Null(await tenant.PublicIdAsync());
         var preview = await tenant.PreviewAsync(draft.Fields);
         Assert.DoesNotContain("users only", preview.BuyersText);
+        Assert.Contains("As required by synthetic obligations.", preview.BuyersText);
+        Assert.DoesNotContain("As required by synthetic obligations..", preview.BuyersText);
         Assert.DoesNotContain("Información complementaria:", preview.BuyersText);
         var request = new PrivacyPublishInput(draft.Revision!.Value, preview.Hash, true);
         async Task<PrivacyPublishedNotice> PublishAsync()
@@ -214,6 +216,16 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         Assert.Equal("PRIVACY_REVIEW_STALE", (await Assert.ThrowsAsync<PlatformException>(() => tenant.ReceiveAsync(1, false, true))).Message);
         Assert.Equal(preview.UsersText, (await tenant.VersionAsync(1)).UsersText);
         Assert.Equal(1, await db.PrivacyNoticeReceipts.CountAsync());
+
+        // Seed the text a previous renderer would have stored and retry that published draft.
+        var legacy = await db.PrivacyNotices.SingleAsync(n => n.CompanyId == first.CompanyId && n.Version == 2);
+        legacy.BuyersText = legacy.BuyersText.Replace("synthetic obligations.", "synthetic obligations..", StringComparison.Ordinal);
+        await db.SaveChangesAsync();
+        var legacyPreview = await tenant.PreviewAsync(updated.Fields);
+        Assert.Equal(legacy.BuyersText, legacyPreview.BuyersText);
+        var retry = await tenant.PublishAsync(new(updated.Revision!.Value, legacyPreview.Hash, true));
+        Assert.Equal(2, retry.Version.Version);
+        Assert.Equal(legacy.BuyersText, (await outsider.BuyersAsync(retry.PublicId)).Text);
     }
 
     [Fact]
@@ -280,7 +292,7 @@ public sealed class PrivacyLifecycleTests(PostgresDatabaseFixture database) : IA
         new("users only", "None in lab", "None in lab", "Synthetic employee details"),
         new("Buyer data", "None in lab", "None in lab", "Synthetic buyer details"),
         [new("users", "accounts", "contract", "Until synthetic account ends"),
-         new("buyers", "invoice", "law", "As required by synthetic obligations")]);
+         new("buyers", "invoice", "law", "As required by synthetic obligations.")]);
     private static PrivacyLegalInput Release(string version) =>
         new(version, "Synthetic terms", "Synthetic agreement", "Synthetic policy", "LAB-193", true);
     private static PrivacyNoticeService Notices(PosDbContext db, OperationalContext actor) =>

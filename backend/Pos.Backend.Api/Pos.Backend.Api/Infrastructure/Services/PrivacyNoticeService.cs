@@ -81,7 +81,18 @@ public sealed class PrivacyNoticeService(PosDbContext db, IOperationalContextAcc
     {
         var actor = await accessor.GetRequiredContextAsync();
         await RequireAsync(actor, AppPermissions.PrivacyNoticeManage);
-        return PrivacyNoticeTemplate.Render(fields);
+        // A saved revision can predate the current renderer. Keep its preview and retry identity.
+        var json = JsonSerializer.Serialize(fields);
+        var stored = await (
+            from draft in db.PrivacyNoticeDrafts
+            join notice in db.PrivacyNotices
+                on new { draft.CompanyId, Revision = draft.Revision }
+                equals new { notice.CompanyId, Revision = notice.DraftRevision }
+            where draft.CompanyId == actor.CompanyId && draft.Fields == json
+            select new { notice.UsersText, notice.BuyersText }
+        ).SingleOrDefaultAsync();
+        return stored is null ? PrivacyNoticeTemplate.Render(fields)
+            : new(stored.UsersText, stored.BuyersText, PrivacyNoticeTemplate.Hash(stored.UsersText, stored.BuyersText));
     }
 
     public async Task<PrivacyPublishedNotice> PublishAsync(PrivacyPublishInput request)
