@@ -49,7 +49,11 @@ public static class PrivacyNoticeTemplate
                 .AppendLine($"Canal para ejercer derechos y presentar consultas: {contact}").AppendLine()
                 .AppendLine("Finalidades, bases y conservación:");
             foreach (var p in fields.Purposes.Where(p => p.Audience == audience))
-                sb.AppendLine($"• {Purposes[p.Purpose]}: {Bases[p.Basis]}. Conservación: {Required(p.Retention, 500)}.");
+            {
+                var retention = Required(p.Retention, 500);
+                var punctuation = ".?!…".Contains(retention[^1]) ? "" : ".";
+                sb.AppendLine($"• {Purposes[p.Purpose]}: {Bases[p.Basis]}. Conservación: {retention}{punctuation}");
+            }
             sb.AppendLine()
                 .AppendLine($"Datos, origen y forma de obtención: {Required(input.Collection, 1000)}")
                 .AppendLine($"Destinatarios o categorías: {Required(input.Recipients, 1000)}")

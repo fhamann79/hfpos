@@ -17,8 +17,8 @@ import { suppliersAccessGuard } from './core/guards/suppliers-access.guard';
 
 export const routes: Routes = [
   { path: 'matriculacion', loadComponent: () => import('./features/privacy/privacy-enrollment').then(m => m.PrivacyEnrollment) },
-  { path: 'aviso-privacidad/:id', loadComponent: () => import('./features/privacy/privacy-page').then(m => m.PrivacyBuyers) },
-  { path: 'politica-privacidad', data: { platform: true }, loadComponent: () => import('./features/privacy/privacy-page').then(m => m.PrivacyBuyers) },
+  { path: 'aviso-privacidad/:id', loadComponent: () => import('./features/privacy/privacy-buyers').then(m => m.PrivacyBuyers) },
+  { path: 'politica-privacidad', data: { platform: true }, loadComponent: () => import('./features/privacy/privacy-buyers').then(m => m.PrivacyBuyers) },
   { path: 'privacy', canActivate: [AuthGuard], loadComponent: () => import('./features/privacy/privacy-page').then(m => m.PrivacyPage) },
   { path: 'recover-access', loadComponent: () => import('./modules/auth/recovery/recover-access').then(m => m.RecoverAccess) },
   { path: 'recover-access/complete', loadComponent: () => import('./modules/auth/recovery/password-page').then(m => m.PasswordPage) },

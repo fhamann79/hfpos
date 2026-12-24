@@ -1,7 +1,8 @@
 # #193: privacidad, matrícula y regularización
 
 [Alcance aprobado](https://github.com/fhamann79/hfpos/issues/193). R3. Pendiente de
-revisión independiente, CI y una aceptación humana pre-merge. No habilita
+aceptación humana pre-merge de la experiencia de uso. La aceptación funcional
+del recorrido anterior se conserva como evidencia acotada. No habilita
 producción. Los [textos de trabajo](PRIVACY_LEGAL_DRAFTS.md) no son publicables.
 
 ## Responsabilidades y operación
@@ -61,7 +62,11 @@ se trasladan a entornos reales.
    hora UTC, representación y versión. La matrícula no emite token ni
    sesión comercial. Las confirmaciones de la primera matrícula quedan
    pendientes de acreditar hasta verificar la entrega.
-3. **Plataforma: verificar y activar.** En **Matrícula y privacidad**, confirmar
+3. **Plataforma: verificar y activar.** En **Matrícula y privacidad**, revisar
+   los requisitos y su responsable. **Siguiente paso** indica si hay que
+   esperar a una de las cuentas, confirmar identidad y entrega o activar.
+   Las reemisiones, revocaciones y cambios de representante se abren solo
+   cuando hacen falta. Para confirmar entrega, comprobar
    directamente que la persona verificada estableció su propia contraseña y
    registrar solo la referencia de la comprobación. El servidor exige
    representación vigente, versión vigente, constancias, entrega verificada
@@ -114,13 +119,24 @@ revisión/publicación. Completar por audiencia
 las finalidades elegidas, base y conservación de cada una, categorías/origen,
 destinatarios, transferencias y demás información aplicable. Las sugerencias
 no son selecciones automáticas, un plazo universal ni asesoría individual.
-La respuesta sobre transferencias es explícita; un sí requiere países y medidas.
+El comercio responde por sus envíos y accesos desde el exterior. Un sí exige
+países y medidas confirmados. La infraestructura del servicio se documenta
+por separado. El [registro de ejecución humana](../r4-human-execution-handoff-2026-10-09.md)
+acredita históricamente un VPS Contabo, Cloudflare y un destino R2 para respaldo.
+El [plan de alojamiento](../pilot-hosting-runbook.md) indicaba US East como
+preferencia. Esos registros no acreditan la ubicación efectiva del tratamiento,
+el acceso de soporte, la ruta del respaldo, proveedores vigentes ni garantías
+jurídicas. HF One debe verificar y aprobar ese inventario, incluidas las
+retenciones, finalidades y medidas, antes de publicar los textos reales. El
+asistente no pide al comercio completar esa información de HF One.
 La información complementaria solo es obligatoria para una actividad particular.
 En particular, no se aplica un período tributario a datos ajenos al comprobante.
 
-Guardar, previsualizar usuarios y compradores, comprobar que el segmento
+El panel muestra el estado de configuración y la versión vigente como datos
+separados. Guardar, previsualizar usuarios y compradores, comprobar que el segmento
 público no contiene información interna o datos personales no destinados a
-divulgación y publicar expresamente. Una publicación guarda ambos textos
+divulgación y publicar expresamente. Tras una publicación confirmada por el
+servidor, el asistente termina y muestra la versión, la fecha y ambos accesos. Una publicación guarda ambos textos
 renderizados e inmutables; un nuevo borrador no modifica el enlace ni la
 versión vigente. Entregar el enlace público vigente en web, mostrador o un QR
 impreso generado a partir de él; ofrecer copia en papel cuando corresponda.
