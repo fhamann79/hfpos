@@ -167,8 +167,12 @@ export class PrivacyPage implements OnInit {
     });
   }
   private focusSection(id: string) {
-    if (!['mis-avisos', 'avisos-del-negocio', 'constancias', 'lectura-aviso', 'avisos-publicados'].includes(id)) return;
-    globalThis.requestAnimationFrame?.(() => this.host?.nativeElement.querySelector<HTMLElement>('#' + id)?.focus());
+    if (!['mis-avisos', 'avisos-del-negocio', 'constancias', 'regularizacion', 'lectura-aviso', 'avisos-publicados'].includes(id)) return;
+    globalThis.requestAnimationFrame?.(() => {
+      const target = this.host?.nativeElement.querySelector<HTMLElement>('#' + id);
+      if (target?.parentElement instanceof HTMLDetailsElement) target.parentElement.open = true;
+      target?.focus();
+    });
   }
   loadDraft() {
     if (this.draftConflict() && !this.confirmDraftReload()) return;
@@ -289,6 +293,7 @@ export class PrivacyPage implements OnInit {
     if (!this.error()) this.goToStep(this.step + 1);
   }
   goToStep(step: number) {
+    if (step !== 3) this.resetPreview();
     this.step = step;
     this.error.set('');
     globalThis.requestAnimationFrame?.(() => this.stepHeading()?.nativeElement.focus());
@@ -320,7 +325,7 @@ export class PrivacyPage implements OnInit {
     this.run(this.api.preview(input.fields), result => { this.preview.set(result); this.publishedConfirmed = false; });
   }
   publish(input: PrivacyDraft, preview: PrivacyPreview) {
-    if (this.draftConflict() || this.busy() || !this.publishedConfirmed || this.preview() !== preview) return;
+    if (this.step !== 3 || this.draftConflict() || this.busy() || !this.publishedConfirmed || this.preview() !== preview) return;
     const copy = structuredClone(input);
     const confirmed = this.publishedConfirmed;
     this.run(this.api.save(copy).pipe(switchMap(saved => {

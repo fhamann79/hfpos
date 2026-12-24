@@ -180,6 +180,17 @@ describe('assisted notice template', () => {
     page.preview.set(preview);
     page.publishedConfirmed = true;
     fixture.detectChanges();
+    button('Atrás').click();
+    fixture.detectChanges();
+    expect(page.step).toBe(2);
+    expect(page.preview()).toBeNull();
+    expect(page.publishedConfirmed).toBe(false);
+    expect(button('Publicar ambos avisos')).toBeUndefined();
+    expect(button('Continuar')).toBeDefined();
+    page.goToStep(3);
+    page.preview.set(preview);
+    page.publishedConfirmed = true;
+    fixture.detectChanges();
     button('Publicar ambos avisos').click();
     fixture.detectChanges();
     expect(host.textContent).not.toContain('Avisos publicados correctamente');

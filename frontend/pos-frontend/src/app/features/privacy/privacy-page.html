@@ -309,7 +309,12 @@
           }
         </div>
         @if (!status.policy && !status.notice) { <p>Todavía no hay documentos publicados para tu cuenta.</p> }
-        <p><a routerLink="/matriculacion">Matriculación contractual para representantes</a></p>
+        <details>
+          <summary id="regularizacion" tabindex="-1">Regularización contractual</summary>
+          <p>El representante autorizado revisa los documentos vigentes y registra sus confirmaciones. Si eres administrador y otra persona representa al negocio, pídele que use su propia cuenta.</p>
+          <p>Plataforma verifica la identidad y la entrega del acceso. El negocio puede seguir operando.</p>
+          <a routerLink="/matriculacion">Matriculación contractual para representantes</a>
+        </details>
       </section>
 
       @if (status.canManage) {

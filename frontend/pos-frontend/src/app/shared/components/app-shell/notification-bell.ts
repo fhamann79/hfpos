@@ -106,6 +106,7 @@ export class NotificationBell implements OnInit {
   }
   privacySection(item: NotificationItem): string | undefined {
     if (item.destination !== 'privacy') return undefined;
+    if (item.key.startsWith('privacy:regularize-contract:')) return 'regularizacion';
     if (item.key.startsWith('privacy:regularize-users:')) return 'constancias';
     if (item.key === 'privacy:configure' || item.key.startsWith('privacy:published:')) return 'avisos-del-negocio';
     return 'mis-avisos';
