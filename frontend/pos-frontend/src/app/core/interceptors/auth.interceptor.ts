@@ -18,14 +18,16 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const platform = isApi && (path === '/api/platform' || path.startsWith('/api/platform/'));
   const token = platform ? platformStore.token() : store.token();
   const publicRecovery = path === '/api/account/recovery/complete' || path === '/api/platform/account/recovery/complete';
+  const publicPrivacy = path.startsWith('/api/privacy/enrollment/') || path.startsWith('/api/privacy/buyers/')
+    || path === '/api/privacy/public-policy';
 
-  const authReq = isApi ? req.clone({ headers: token && !publicRecovery
+  const authReq = isApi ? req.clone({ headers: token && !publicRecovery && !publicPrivacy
     ? req.headers.set('Authorization', `Bearer ${token}`)
     : req.headers.delete('Authorization') }) : req;
 
   return next(authReq).pipe(
     catchError((error: unknown) => {
-      if (isApi && error instanceof HttpErrorResponse && error.status === 401 && !isLoginRequest(req.url) && !publicRecovery) {
+      if (isApi && error instanceof HttpErrorResponse && error.status === 401 && !isLoginRequest(req.url) && !publicRecovery && !publicPrivacy) {
         if (platform) {
           platformStore.clear();
           if (!router.url.startsWith('/platform/login')) router.navigate(['/platform/login']);

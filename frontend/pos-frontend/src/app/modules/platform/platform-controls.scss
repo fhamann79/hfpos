@@ -1,19 +1,27 @@
+@use '../../shared/password-layout' as password;
+
+@mixin platform-input {
+  background: #fff;
+  border: 1px solid #b9c7ce;
+  border-radius: 6px;
+  padding: 10px 12px;
+  min-height: 42px;
+  color: #253238;
+  font: inherit;
+  font-weight: 400;
+  &:focus { outline: 2px solid #087f70; outline-offset: 1px; }
+  &:disabled { background: #edf1f3; color: #63747a; }
+}
+
 :host {
   h1, h2, h3 { letter-spacing: 0; }
   input.p-inputtext, textarea.p-inputtext {
-    background: #fff;
-    border: 1px solid #b9c7ce;
-    border-radius: 6px;
-    padding: 10px 12px;
-    min-height: 42px;
-    color: #253238;
-    font: inherit;
-    font-weight: 400;
-    &:focus { outline: 2px solid #087f70; outline-offset: 1px; }
-    &:disabled { background: #edf1f3; color: #63747a; }
+    @include platform-input;
   }
 }
 :host ::ng-deep {
+  .p-password-input { @include platform-input; }
+  @include password.password-layout;
   .p-button {
     display: inline-flex;
     align-items: center;

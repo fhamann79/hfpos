@@ -1,6 +1,6 @@
 namespace Pos.Backend.Api.Core.Entities;
 
-public enum PlatformTenantEventType { Provisioned, Suspended, Reactivated }
+public enum PlatformTenantEventType { Provisioned, Suspended, Reactivated, Activated, InitialAdminCredentialReissued }
 
 public sealed class PlatformTenantEvent
 {

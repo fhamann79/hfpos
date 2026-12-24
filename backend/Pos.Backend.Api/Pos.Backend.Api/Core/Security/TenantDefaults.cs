@@ -38,7 +38,9 @@ public static class TenantDefaults
             new(AppPermissions.AdminUsersWrite, "Escribir administración de usuarios"),
             new(AppPermissions.UsersRecoveryManage, "Gestionar recuperacion asistida de usuarios"),
             new(AppPermissions.AdminRolesRead, "Leer administración de roles"),
-            new(AppPermissions.AdminRolesWrite, "Escribir administración de roles")
+            new(AppPermissions.AdminRolesWrite, "Escribir administración de roles"),
+            new(AppPermissions.PrivacyNoticeManage, "Gestionar y publicar avisos de privacidad"),
+            new(AppPermissions.PrivacyEvidenceRead, "Consultar constancias de privacidad")
         };
 
         public static readonly RoleDefault[] Roles =
@@ -85,7 +87,9 @@ public static class TenantDefaults
                     AppPermissions.AdminUsersWrite,
                     AppPermissions.UsersRecoveryManage,
                     AppPermissions.AdminRolesRead,
-                    AppPermissions.AdminRolesWrite
+                    AppPermissions.AdminRolesWrite,
+                    AppPermissions.PrivacyNoticeManage,
+                    AppPermissions.PrivacyEvidenceRead
                 }
             },
             {

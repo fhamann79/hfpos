@@ -30,8 +30,14 @@ conserva `AdminUsersRead`; muestra razón social y estructura con
 `OpStructureRead` (la misma política de las opciones de edición), y nombre
 comercial o razón social más RUC con `FiscalSettingsRead`. Las asignaciones
 no cambian y la falta de etiquetas no impide listar. El lote se desplegó en
-RC14. #193 (datos personales) sigue en el [backlog](BACKLOG.md)
-sin activar. [#195 (UX de Inventario)](BACKLOG.md) quedó integrado y
+RC14. [#193 (datos personales)](https://github.com/fhamann79/hfpos/issues/193)
+está en corrección R3 en el PR #208 tras aceptación no conforme, sin merge,
+release ni producción. La matrícula usa tres etapas, separa las acciones tras
+la entrega por cuenta y aísla al representante exclusivamente contractual del
+acceso comercial. La edición de avisos sigue cuatro etapas guiadas. Consultar
+[flujos, migraciones, gates y recorrido sintético](PRIVACY_OPERATIONS.md)
+y [borradores no publicables](PRIVACY_LEGAL_DRAFTS.md).
+[#195 (UX de Inventario)](BACKLOG.md) quedó integrado y
 aceptado en sintético e incluido desde RC14. Para retomar operaciones, partir
 del [cierre RC15](RC15_OPERATIONS.md) y la
 [metodología de #201](../deployment-runbook.md#operacion-supervisada-201).

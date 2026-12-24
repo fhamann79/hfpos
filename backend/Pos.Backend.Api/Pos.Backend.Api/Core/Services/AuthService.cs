@@ -32,7 +32,7 @@ public class AuthService
             .Include(u => u.Establishment)
             .Include(u => u.EmissionPoint)
             .Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.Username == username);
+            .FirstOrDefaultAsync(u => u.Username == username && u.ContractualIdentity == null);
 
         var result = _hasher.VerifyHashedPassword(user ?? Dummy, user?.PasswordHash ?? DummyHash, dto.Password ?? "");
         if (user is null || result == PasswordVerificationResult.Failed)

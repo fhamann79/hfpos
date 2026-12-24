@@ -57,16 +57,23 @@ def materialize(values, topology="cohost"):
 
 
 class PilotComposeTests(unittest.TestCase):
-    def test_legacy_base_and_smoke_fixture_are_unchanged(self):
+    def test_legacy_base_and_smoke_fixture_keep_their_approved_contract(self):
         paths = ("deploy/compose/compose.production.example.yml", "deploy/compose/.env.production.example")
         diff = subprocess.run(["git", "diff", "--quiet", BASE_SHA, "--", *paths],
                               cwd=ROOT, capture_output=True)
         self.assertEqual(0, diff.returncode, "Legacy base/env fixture changed from approved main.")
-        # FE-175 changed which URLs serve the landing and the Angular SPA.
-        smoke_diff = subprocess.run(["git", "diff", "--quiet", SMOKE_SHA, "--",
-                                     "scripts/ops/start-deployment-smoke.ps1"],
-                                    cwd=ROOT, capture_output=True)
-        self.assertEqual(0, smoke_diff.returncode, "Smoke fixture changed from the FE-175 baseline.")
+        # Preserve FE-175's rehearsal verbatim except for the required synthetic representative.
+        smoke_path = "scripts/ops/start-deployment-smoke.ps1"
+        baseline = subprocess.check_output(["git", "show", f"{SMOKE_SHA}:{smoke_path}"],
+                                           cwd=ROOT, encoding="utf-8")
+        admin = ("        initialAdmin = @{ username = 'smoke-tenant'; email = "
+                 "'smoke-tenant@example.invalid'; password = 'Synthetic-tenant-only-520' }\n")
+        representative = ("        representative = @{ usesInitialAdmin = $true; "
+                          "reference = 'Synthetic proxy smoke authority'; verified = $true }\n")
+        self.assertEqual(1, baseline.count(admin))
+        self.assertEqual(baseline.replace(admin, admin + representative, 1),
+                         (ROOT / smoke_path).read_text(encoding="utf-8"),
+                         "Unexpected change to the protected FE-175 smoke fixture.")
         legacy = dict(VALUES)
         legacy.pop("HFPOS_MIGRATION_DATABASE_CONNECTION")
         code, base = materialize(legacy, topology="legacy")

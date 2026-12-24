@@ -432,7 +432,7 @@ public sealed class AutomaticInvoiceEmailTests(PostgresDatabaseFixture database,
                 {BuyerEmail}, 'Failed', 'Synthetic legacy', {f.Admin.UserId}, clock_timestamp(),
                 'SALE_INVOICE_EMAIL_SEND_FAILED', 'Never disclose this legacy error');");
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync("20261204210001_AddAutomaticInvoiceEmailOutbox");
         var settings = await db.CompanyEmailSettings.AsNoTracking().SingleAsync();
         Assert.Null(settings.AutomaticInvoiceEmailRevision);
         Assert.True(settings.IsEnabled);

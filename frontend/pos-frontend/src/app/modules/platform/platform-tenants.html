@@ -1,11 +1,12 @@
 <main class="platform-page">
   <header class="platform-header">
-    <div class="heading"><i class="pi pi-building" aria-hidden="true"></i><div><small>HF One Plataforma</small><h1>Tenants</h1></div></div>
+    <div class="heading"><i class="pi pi-building" aria-hidden="true"></i><div><small>HF One Plataforma</small><h1>Empresas</h1></div></div>
     <a routerLink="/platform/accounts">Cuentas</a>
+    <a routerLink="/platform/privacy">Documentos de privacidad</a>
     <div class="header-actions"><span>{{ store.me()?.username }}</span><p-button label="Cerrar sesión" icon="pi pi-sign-out" severity="secondary" [text]="true" (onClick)="logout()" /></div>
   </header>
   <section class="tenant-directory">
-    <div class="section-heading"><h2>Empresas <span>{{ total() }}</span></h2><p-button label="Provisionar tenant" icon="pi pi-plus" (onClick)="openProvision()" /></div>
+    <div class="section-heading"><h2>Directorio <span>{{ total() }}</span></h2><p-button label="Matricular empresa" icon="pi pi-plus" (onClick)="openProvision()" /></div>
     <form class="filters" (ngSubmit)="filter()">
       <label><span>Buscar</span><input pInputText name="search" [(ngModel)]="search" placeholder="Nombre o RUC" maxlength="150" /></label>
       <label><span>Estado</span><p-select name="status" [options]="statuses" optionLabel="label" optionValue="value" [(ngModel)]="status" appendTo="body" /></label>
@@ -20,11 +21,13 @@
       <ng-template #header><tr><th class="id">ID</th><th class="name">Nombre</th><th>RUC</th><th>Zona horaria</th><th>Estado</th><th>Creación</th><th class="actions">Acciones</th></tr></ng-template>
       <ng-template #body let-tenant><tr>
         <td>{{ tenant.id }}</td><td class="name"><strong>{{ tenant.name }}</strong></td><td>{{ tenant.ruc }}</td><td>{{ tenant.timeZoneId }}</td>
-        <td><p-tag [value]="tenant.isActive ? 'Activo' : 'Suspendido'" [severity]="tenant.isActive ? 'success' : 'warn'" /></td>
+        <td><p-tag [value]="tenant.isActive ? 'Activo' : tenant.firstActivationPending ? 'Activación pendiente' : 'Suspendido'" [severity]="tenant.isActive ? 'success' : 'warn'" /></td>
         <td>{{ tenant.createdAt | date:'dd/MM/yyyy HH:mm' }}</td><td class="actions"><div>
           <p-button label="Detalle" icon="pi pi-eye" severity="secondary" [text]="true" (onClick)="openDetail(tenant)" />
-          <p-button [label]="tenant.isActive ? 'Suspender' : 'Reactivar'" [icon]="tenant.isActive ? 'pi pi-pause' : 'pi pi-play'"
+          <a [routerLink]="['/platform/tenants', tenant.id, 'privacy']">{{ tenant.firstActivationPending ? 'Continuar matrícula' : 'Privacidad' }}</a>
+          @if (!tenant.firstActivationPending) { <p-button [label]="tenant.isActive ? 'Suspender' : 'Reactivar'" [icon]="tenant.isActive ? 'pi pi-pause' : 'pi pi-play'"
             [severity]="tenant.isActive ? 'warn' : 'success'" [text]="true" (onClick)="openLifecycle(tenant, !tenant.isActive)" />
+          }
         </div></td>
       </tr></ng-template>
       <ng-template #emptymessage><tr><td colspan="7" class="empty">No hay empresas para estos filtros.</td></tr></ng-template>
@@ -32,10 +35,11 @@
   </section>
 </main>
 
-<p-dialog header="Provisionar tenant" [(visible)]="provisionVisible" [modal]="true" [style]="{width:'680px', maxWidth:'96vw'}"
+<p-dialog header="1 de 3 · Datos de la empresa y del representante" [(visible)]="provisionVisible" [modal]="true" [style]="{width:'680px', maxWidth:'96vw'}"
   [closable]="!saving()" [closeOnEscape]="!saving()" (onHide)="closeProvision()">
   <form [formGroup]="form" (ngSubmit)="provision()">
     <fieldset class="provision-form" [disabled]="saving()">
+      <p class="wide provision-intro">Registra la empresa y a quien recibirá cada acceso. Después, comparte las contraseñas provisionales por un canal seguro y continúa la matrícula para verificar los requisitos.</p>
       <h3>Empresa</h3>
       <label class="wide"><span>Nombre empresa</span><input pInputText formControlName="name" maxlength="150" /></label>
       <label><span>RUC</span><input pInputText formControlName="ruc" maxlength="13" inputmode="numeric" /></label>
@@ -49,15 +53,59 @@
       <h3>Administrador inicial</h3>
       <label><span>Usuario</span><input pInputText formControlName="username" maxlength="100" autocomplete="off" /></label>
       <label><span>Email</span><input pInputText formControlName="email" type="email" maxlength="320" autocomplete="off" /></label>
-      <label class="wide"><span>Contraseña</span><input pInputText formControlName="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" /></label>
+      <div class="wide provision-secrets"><label for="platform-admin-provisional">Contraseña provisional del administrador (12 a 256 caracteres)</label>
+        <p-password inputId="platform-admin-provisional" formControlName="password" [feedback]="false" [toggleMask]="true" [maxlength]="256" autocomplete="new-password" />
+        <label for="platform-admin-repeat">Repite la contraseña provisional del administrador</label>
+        <p-password inputId="platform-admin-repeat" formControlName="passwordConfirmation" [feedback]="false" [toggleMask]="true" [maxlength]="256" autocomplete="new-password" />
+          @if (form.controls.passwordConfirmation.value && form.controls.password.value !== form.controls.passwordConfirmation.value) {
+            <p class="provision-error" role="status">Las contraseñas de esta cuenta no coinciden.</p>
+          }
+      </div>
+      <h3>Representante autorizado</h3>
+      <label class="wide"><span>¿El administrador inicial está facultado para contratar HF One en nombre de la empresa?</span>
+        <select class="p-inputtext" formControlName="representativeMode">
+          <option value="">Seleccionar</option><option value="admin">Sí, usar sus datos</option>
+          <option value="separate">No, registrar un representante distinto</option>
+        </select>
+      </label>
+      @if (form.controls.representativeMode.value === 'admin') {
+        <p class="wide provision-intro">La misma persona usará su cuenta para administrar la empresa y confirmar los documentos.</p>
+      }
+      @if (form.controls.representativeMode.value === 'separate') {
+        <p class="wide provision-intro">El representante recibe un acceso para revisar y confirmar documentos. El administrador recibe su propio acceso para operar la empresa después de activarla.</p>
+        <label><span>Usuario del representante contractual</span><input pInputText formControlName="representativeUsername" maxlength="100" /></label>
+        <label><span>Correo del representante</span><input pInputText formControlName="representativeEmail" type="email" maxlength="320" /></label>
+        <div class="wide provision-secrets"><label for="platform-rep-provisional">Contraseña provisional del representante (12 a 256 caracteres)</label>
+          <p-password inputId="platform-rep-provisional" formControlName="representativePassword" [feedback]="false" [toggleMask]="true" [maxlength]="256" autocomplete="new-password" />
+          <label for="platform-rep-repeat">Repite la contraseña provisional del representante</label>
+          <p-password inputId="platform-rep-repeat" formControlName="representativePasswordConfirmation" [feedback]="false" [toggleMask]="true" [maxlength]="256" autocomplete="new-password" />
+          @if (form.controls.representativePasswordConfirmation.value && form.controls.representativePassword.value !== form.controls.representativePasswordConfirmation.value) {
+            <p class="provision-error" role="status">Las contraseñas de esta cuenta no coinciden.</p>
+          }
+        </div>
+      }
+      <label class="wide"><span>Referencia del respaldo de identidad y facultad</span><input pInputText formControlName="representationReference" maxlength="240" /></label>
+      <details class="wide provision-exception">
+        <summary>Excepciones al acuerdo y operación propia</summary>
+        <p>Por defecto se aplican los términos y el acuerdo de tratamiento. Cambia esta opción solo si tienes respaldo de la excepción.</p>
+        <label class="wide"><span>Documentos aplicables</span><select class="p-inputtext" formControlName="regime">
+          <option value="standard">Términos y acuerdo de tratamiento</option><option value="noDpa">Términos; acuerdo no aplicable</option>
+          <option value="own">Operación propia verificada</option>
+        </select></label>
+        @if (form.controls.regime.value === 'noDpa') {
+          <label class="wide"><span>Referencia de revisión que acredita que el acuerdo no aplica</span>
+            <input pInputText formControlName="dpaExemptionReference" maxlength="240" /></label>
+        }
+      </details>
+      <label class="wide"><span>Verifiqué la identidad y facultad del representante</span><input type="checkbox" formControlName="representationVerified" /></label>
     </fieldset>
     @if (error()) { <p-message severity="error" [text]="error()" /> }
     <div class="dialog-actions"><p-button label="Cancelar" severity="secondary" [text]="true" [disabled]="saving()" (onClick)="provisionVisible = false; closeProvision()" />
-      <p-button type="submit" label="Provisionar" icon="pi pi-check" [loading]="saving()" [disabled]="saving()" /></div>
+      <p-button type="submit" label="Crear empresa" icon="pi pi-check" [loading]="saving()" [disabled]="saving()" /></div>
   </form>
 </p-dialog>
 
-<p-dialog [header]="lifecycleActive ? 'Reactivar empresa' : 'Suspender empresa'" [visible]="!!lifecycleTarget"
+<p-dialog [header]="lifecycleActive ? (lifecycleTarget?.firstActivationPending ? 'Activar empresa' : 'Reactivar empresa') : 'Suspender empresa'" [visible]="!!lifecycleTarget"
   (visibleChange)="!$event && !saving() && (lifecycleTarget = null)" [modal]="true" [closable]="!saving()" [closeOnEscape]="!saving()"
   [style]="{width:'480px',maxWidth:'96vw'}">
   <p><strong>{{ lifecycleTarget?.name }}</strong></p>
@@ -65,14 +113,18 @@
   <label class="reason"><span>Motivo</span><textarea pInputText [(ngModel)]="reason" maxlength="500" rows="3" [disabled]="saving()"></textarea></label>
   @if (error()) { <p-message severity="error" [text]="error()" /> }
   <div class="dialog-actions"><p-button label="Cancelar" severity="secondary" [text]="true" [disabled]="saving()" (onClick)="lifecycleTarget = null" />
-    <p-button [label]="lifecycleActive ? 'Reactivar' : 'Suspender'" [icon]="lifecycleActive ? 'pi pi-play' : 'pi pi-pause'"
+    <p-button [label]="lifecycleActive ? (lifecycleTarget?.firstActivationPending ? 'Activar' : 'Reactivar') : 'Suspender'" [icon]="lifecycleActive ? 'pi pi-play' : 'pi pi-pause'"
       [severity]="lifecycleActive ? 'success' : 'warn'" [loading]="saving()" [disabled]="saving()" (onClick)="lifecycle()" /></div>
 </p-dialog>
 
 <p-dialog header="Detalle de empresa" [visible]="detailVisible" (visibleChange)="!$event && closeDetail()" [modal]="true" [style]="{width:'880px',maxWidth:'96vw'}">
   @if (detailLoading()) { <p>Cargando empresa…</p> }
   @if (detail(); as tenant) {
-    <div class="detail-heading"><h2>{{ tenant.company.name }}</h2><p-tag [value]="tenant.company.isActive ? 'Activo' : 'Suspendido'" [severity]="tenant.company.isActive ? 'success' : 'warn'" /></div>
+    <div class="detail-heading"><h2>{{ tenant.company.name }}</h2><p-tag [value]="tenant.company.isActive ? 'Activo' : tenant.company.firstActivationPending ? 'Activación pendiente' : 'Suspendido'" [severity]="tenant.company.isActive ? 'success' : 'warn'" /></div>
+    <div class="dialog-actions">
+      @if (tenant.company.firstActivationPending) { <span>2 de 3 · Entrega las credenciales por separado a cada persona verificada.</span> }
+      <a pButton [routerLink]="['/platform/tenants', tenant.company.id, 'privacy']">{{ tenant.company.firstActivationPending ? 'Continuar matrícula' : 'Matrícula y privacidad' }}</a>
+    </div>
     <dl class="detail-facts"><div><dt>RUC</dt><dd>{{ tenant.company.ruc }}</dd></div><div><dt>Zona horaria</dt><dd>{{ tenant.company.timeZoneId }}</dd></div>
       <div><dt>Creación</dt><dd>{{ tenant.company.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
       <div><dt>Establecimientos activos / total</dt><dd>{{ tenant.activeEstablishmentCount }} / {{ tenant.establishmentCount }}</dd></div>

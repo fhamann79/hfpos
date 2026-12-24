@@ -5,9 +5,11 @@ public sealed record PlatformCompanyInput(string Name, string Ruc, string TimeZo
 public sealed record PlatformEstablishmentInput(string Name, string? Address, string Code = "001");
 public sealed record PlatformEmissionPointInput(string Name, string Code = "001");
 public sealed record PlatformAdminInput(string Username, string Email, string Password);
+public sealed record PlatformRepresentativeInput(bool UsesInitialAdmin, PlatformAdminInput? Account,
+    string Reference, bool Verified, bool OwnOperation = false, string? DpaExemptionReference = null);
 public sealed record TenantProvisionRequest(Guid RequestId, PlatformCompanyInput Company,
     PlatformEstablishmentInput InitialEstablishment, PlatformEmissionPointInput InitialEmissionPoint,
-    PlatformAdminInput InitialAdmin);
+    PlatformAdminInput InitialAdmin, PlatformRepresentativeInput? Representative = null);
 public sealed record TenantLifecycleRequest(string? Reason);
 public sealed class PlatformTenantQuery
 {
@@ -23,6 +25,7 @@ public sealed class PlatformTenantDto
     public string Ruc { get; set; } = "";
     public string TimeZoneId { get; set; } = "";
     public bool IsActive { get; set; }
+    public bool FirstActivationPending { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 public sealed record PlatformTenantEventDto(int Id, string EventType, string PlatformUsername,

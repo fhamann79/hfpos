@@ -64,7 +64,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
         await db.Database.OpenConnectionAsync();
         var reports = CaptureReports(db);
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(MigrationId);
 
         var permissionAfter = await db.Permissions.AsNoTracking().SingleAsync(p => p.Code == Batch);
         Assert.True(permissionAfter.IsActive);
@@ -96,7 +96,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
         // A lost history row simulates retrying the actual Up SQL against already reconciled data.
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = {MigrationId}""");
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(MigrationId);
         Assert.Contains("batch_catalog_added=0 new_grants=0", reports[1]);
         await AssertVersionsAsync(db, expectedVersions);
         Assert.Equal(new[] { first.Id, inactiveAdmin.Id, suspendedAdmin.Id }.Order(), await BatchRolesAsync(db));
@@ -135,7 +135,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
             await db.Roles.Where(r => r.Id == admin.Id).ExecuteUpdateAsync(r => r.SetProperty(x => x.CompanyId, 999));
         }
 
-        var exception = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync());
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(MigrationId));
         Assert.Equal(expectedError, exception.MessageText);
         Assert.DoesNotContain(MigrationId, await db.Database.GetAppliedMigrationsAsync());
         Assert.Equal(anomaly == "non-admin" ? new[] { custom.Id } : [], await BatchRolesAsync(db));
@@ -152,7 +152,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
         var two = AddRole(db, AddCompany(db, 53207), AppRoles.Admin, long.MaxValue);
         await db.SaveChangesAsync();
 
-        var exception = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync());
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(MigrationId));
         Assert.Equal(PostgresErrorCodes.NumericValueOutOfRange, exception.SqlState);
         Assert.DoesNotContain(MigrationId, await db.Database.GetAppliedMigrationsAsync());
         Assert.False(await db.Permissions.AnyAsync(p => p.Code == Batch));
@@ -160,7 +160,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
         await AssertVersionsAsync(db, new() { [one.Id] = 4, [two.Id] = long.MaxValue });
 
         await db.Roles.Where(r => r.Id == two.Id).ExecuteUpdateAsync(r => r.SetProperty(x => x.AuthorizationVersion, 9L));
-        await db.GetService<IMigrator>().MigrateAsync();
+        await db.GetService<IMigrator>().MigrateAsync(MigrationId);
         await AssertVersionsAsync(db, new() { [one.Id] = 5, [two.Id] = 10 });
         Assert.Equal(2, (await BatchRolesAsync(db)).Length);
     }
@@ -172,7 +172,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
         await using var db = database.CreateDbContext();
         await db.Database.OpenConnectionAsync();
         var reports = CaptureReports(db);
-        await db.GetService<IMigrator>().MigrateAsync();
+        await db.GetService<IMigrator>().MigrateAsync(MigrationId);
         Assert.True(await db.Permissions.AnyAsync(p => p.Code == Batch && p.IsActive));
         Assert.Empty(await db.RolePermissions.ToListAsync());
         Assert.Contains("fiscal_status=EMPTY_PRE_SEED fiscal_catalog_missing=4", Assert.Single(reports));
@@ -201,7 +201,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
         var original = await OtherGrantsAsync(db);
         await db.Database.OpenConnectionAsync();
         var reports = CaptureReports(db);
-        await db.GetService<IMigrator>().MigrateAsync();
+        await db.GetService<IMigrator>().MigrateAsync(MigrationId);
         Assert.Contains("fiscal_status=OK fiscal_catalog_missing=0 fiscal_catalog_inactive=0 fiscal_admin_missing_grants=0",
             Assert.Single(reports));
         Assert.Equal(original, await OtherGrantsAsync(db));
@@ -223,7 +223,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
 
         await using var migratorDb = database.CreateDbContext();
         await migratorDb.Database.OpenConnectionAsync();
-        var pending = migratorDb.GetService<IMigrator>().MigrateAsync();
+        var pending = migratorDb.GetService<IMigrator>().MigrateAsync(MigrationId);
         try
         {
             await using var observer = database.CreateDbContext();
@@ -249,7 +249,7 @@ public sealed class TenantAdminBatchPriceMigrationTests(PostgresDatabaseFixture 
         await admin.SaveChangesAsync();
         await using var tx = await new TenantAdministrationGuard(admin).BeginChangeAsync(role.CompanyId);
         await using var db = database.CreateDbContext();
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => db.GetService<IMigrator>().MigrateAsync());
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => db.GetService<IMigrator>().MigrateAsync(MigrationId));
         var exception = Assert.IsType<PostgresException>(failure.InnerException);
         Assert.Equal(PostgresErrorCodes.LockNotAvailable, exception.SqlState);
         Assert.DoesNotContain(MigrationId, await db.Database.GetAppliedMigrationsAsync());

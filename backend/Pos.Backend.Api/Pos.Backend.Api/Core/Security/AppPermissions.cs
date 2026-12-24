@@ -34,4 +34,6 @@ public static class AppPermissions
     public const string UsersRecoveryManage = "USERS_RECOVERY_MANAGE";
     public const string AdminRolesRead = "ADMIN_ROLES_READ";
     public const string AdminRolesWrite = "ADMIN_ROLES_WRITE";
+    public const string PrivacyNoticeManage = "PRIVACY_NOTICE_MANAGE";
+    public const string PrivacyEvidenceRead = "PRIVACY_EVIDENCE_READ";
 }

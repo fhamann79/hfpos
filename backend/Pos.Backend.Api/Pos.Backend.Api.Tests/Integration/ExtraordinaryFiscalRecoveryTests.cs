@@ -49,6 +49,7 @@ public sealed class ExtraordinaryFiscalRecoveryTests(PostgresDatabaseFixture db,
     [Fact]
     public async Task Original_bytes_two_durable_probes_and_one_admission_precede_post_and_block_worker_and_double_click()
     {
+        await using var baseline = await db.UseMigrationBaselineAsync("20261127230320_AddExtraordinaryInvoiceReception");
         var (fixture, original) = await SeedAsync();
         using var soap = new Soap(original);
         var fence = new HoldAfterDispatchVerification();

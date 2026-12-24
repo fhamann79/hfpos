@@ -59,7 +59,7 @@ public class UsersController : ControllerBase
         var user = await _context.Users
             .AsNoTracking()
             .Include(u => u.Role)
-            .Where(u => u.CompanyId == tenant.CompanyId)
+            .Where(u => u.CompanyId == tenant.CompanyId && u.ContractualIdentity == null)
             .Where(u => u.Id == id)
             .Select(u => new UserDetailDto
             {
@@ -148,7 +148,7 @@ public class UsersController : ControllerBase
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
         await using var tx = await _administrationGuard.BeginChangeAsync(tenant.CompanyId);
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id && u.CompanyId == tenant.CompanyId);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id && u.CompanyId == tenant.CompanyId && u.ContractualIdentity == null);
         if (user is null)
         {
             return NotFound(new ApiErrorResponse { Error = "USER_NOT_FOUND" });
@@ -191,7 +191,7 @@ public class UsersController : ControllerBase
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
         await using var tx = await _administrationGuard.BeginChangeAsync(tenant.CompanyId);
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id && u.CompanyId == tenant.CompanyId);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id && u.CompanyId == tenant.CompanyId && u.ContractualIdentity == null);
         if (user is null)
         {
             return NotFound(new ApiErrorResponse { Error = "USER_NOT_FOUND" });
@@ -206,7 +206,7 @@ public class UsersController : ControllerBase
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
         await using var tx = await _administrationGuard.BeginChangeAsync(tenant.CompanyId);
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id && u.CompanyId == tenant.CompanyId);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id && u.CompanyId == tenant.CompanyId && u.ContractualIdentity == null);
         if (user is null)
         {
             return NotFound(new ApiErrorResponse { Error = "USER_NOT_FOUND" });
@@ -235,7 +235,7 @@ public class UsersController : ControllerBase
     {
         var tenant = await _operationalContext.GetRequiredContextAsync();
         await using var tx = await _administrationGuard.BeginChangeAsync(tenant.CompanyId);
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id && u.CompanyId == tenant.CompanyId);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id && u.CompanyId == tenant.CompanyId && u.ContractualIdentity == null);
         if (user is null)
         {
             return NotFound(new ApiErrorResponse { Error = "USER_NOT_FOUND" });
@@ -290,7 +290,7 @@ public class UsersController : ControllerBase
             return Conflict(new ApiErrorResponse { Error = "EMAIL_ALREADY_EXISTS" });
         }
 
-        var role = await _context.Roles.FirstOrDefaultAsync(r => r.Id == roleId && r.CompanyId == companyId);
+        var role = await OperationalRoles.ForCompany(_context, companyId).FirstOrDefaultAsync(r => r.Id == roleId);
         if (role is null)
         {
             return BadRequest(new ApiErrorResponse { Error = "ROLE_NOT_IN_COMPANY" });

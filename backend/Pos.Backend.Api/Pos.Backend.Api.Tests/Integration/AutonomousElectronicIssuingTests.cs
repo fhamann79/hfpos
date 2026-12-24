@@ -566,7 +566,9 @@ public sealed class AutonomousElectronicIssuingTests(PostgresDatabaseFixture dat
             if (barrier == "certificate") await new SriCertificateService(db, new StaticOperationalContextAccessor(f.Admin),
                 f.Protection, NullLogger<SriCertificateService>.Instance).DeactivateCertificateAsync();
             if (barrier == "suspension") await new PlatformTenantService(db, new FixedPlatformContext(platform!),
-                new BusinessClockService(), new TenantAdministrationGuard(db))
+                new BusinessClockService(), new TenantAdministrationGuard(db),
+                new PrivacyLegalService(db, new FixedPlatformContext(platform!), new TenantAdministrationGuard(db),
+                    new BusinessClockService(), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()))
                 .SetActiveAsync(f.Tenant.CompanyId, false, new("Synthetic fiscal suspension"));
         }
         var claim = await f.ClaimAsync(); var companyHeld = new AsyncTestSignal(); var releaseSql = new AsyncTestSignal();
@@ -605,7 +607,9 @@ public sealed class AutonomousElectronicIssuingTests(PostgresDatabaseFixture dat
         Assert.Equal(barrier == "certificate" ? 1 : 2, await verify.FiscalDelegationAudits.CountAsync());
         if (barrier == "suspension")
         {
-            await new PlatformTenantService(verify, new FixedPlatformContext(platform!), new BusinessClockService(), new TenantAdministrationGuard(verify))
+            await new PlatformTenantService(verify, new FixedPlatformContext(platform!), new BusinessClockService(), new TenantAdministrationGuard(verify),
+                new PrivacyLegalService(verify, new FixedPlatformContext(platform!), new TenantAdministrationGuard(verify),
+                    new BusinessClockService(), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()))
                 .SetActiveAsync(f.Tenant.CompanyId, true, new("Synthetic reactivation"));
             Assert.False((await verify.CompanySriSettings.SingleAsync()).AutomaticProcessingEnabled);
             Assert.NotNull((await verify.FiscalDelegations.SingleAsync()).DisabledAt);

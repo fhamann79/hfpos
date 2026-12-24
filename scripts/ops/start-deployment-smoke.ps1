@@ -202,6 +202,7 @@ try {
         requestId = [Guid]::NewGuid().ToString(); company = @{ name = 'SYNTHETIC OPS SMOKE'; ruc = '1799999999001'; timeZoneId = 'America/Guayaquil' }
         initialEstablishment = @{ name = 'SMOKE'; address = 'Synthetic only' }; initialEmissionPoint = @{ name = 'SMOKE' }
         initialAdmin = @{ username = 'smoke-tenant'; email = 'smoke-tenant@example.invalid'; password = 'Synthetic-tenant-only-520' }
+        representative = @{ usesInitialAdmin = $true; reference = 'Synthetic proxy smoke authority'; verified = $true }
     }
     $tenantPath = Join-Path $runtime 'tenant.json'
     [IO.File]::WriteAllText($tenantPath, ($tenant | ConvertTo-Json -Depth 5 -Compress))

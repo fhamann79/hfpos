@@ -16,6 +16,10 @@ import { salesReportsAccessGuard } from './core/guards/sales-reports-access.guar
 import { suppliersAccessGuard } from './core/guards/suppliers-access.guard';
 
 export const routes: Routes = [
+  { path: 'matriculacion', loadComponent: () => import('./features/privacy/privacy-enrollment').then(m => m.PrivacyEnrollment) },
+  { path: 'aviso-privacidad/:id', loadComponent: () => import('./features/privacy/privacy-buyers').then(m => m.PrivacyBuyers) },
+  { path: 'politica-privacidad', data: { platform: true }, loadComponent: () => import('./features/privacy/privacy-buyers').then(m => m.PrivacyBuyers) },
+  { path: 'privacy', canActivate: [AuthGuard], loadComponent: () => import('./features/privacy/privacy-page').then(m => m.PrivacyPage) },
   { path: 'recover-access', loadComponent: () => import('./modules/auth/recovery/recover-access').then(m => m.RecoverAccess) },
   { path: 'recover-access/complete', loadComponent: () => import('./modules/auth/recovery/password-page').then(m => m.PasswordPage) },
   { path: 'recover-access/', loadComponent: () => import('./modules/auth/recovery/recover-access').then(m => m.RecoverAccess) },
@@ -29,6 +33,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/initial-data/initial-data-page').then(m => m.InitialDataPage) },
   { path: 'platform/login', loadComponent: () => import('./modules/platform/platform-login').then(m => m.PlatformLogin) },
   { path: 'platform/tenants', canActivate: [platformGuard], loadComponent: () => import('./modules/platform/platform-tenants').then(m => m.PlatformTenants) },
+  { path: 'platform/privacy', canActivate: [platformGuard], loadComponent: () => import('./features/privacy/platform-privacy').then(m => m.PlatformPrivacy) },
+  { path: 'platform/tenants/:id/privacy', canActivate: [platformGuard], loadComponent: () => import('./features/privacy/platform-privacy').then(m => m.PlatformPrivacy) },
   {
     path: 'login',
     loadComponent: () => import('./modules/auth/login/login').then((m) => m.Login),

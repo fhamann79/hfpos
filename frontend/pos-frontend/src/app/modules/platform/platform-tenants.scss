@@ -12,6 +12,9 @@ h1 { margin: 4px 0 0; font-size: 28px; } h2 { margin: 0; font-size: 20px; } h3 {
 .filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; min-width: 0; }
 input, textarea { width: 100%; min-width: 0; } .filters label:first-child { width: min(100%, 350px); }
+select.p-inputtext { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px;
+  color: #253238; background: #fff; border: 1px solid #b9c7ce; border-radius: 6px; font: inherit; }
+.provision-form input[type='checkbox'] { width: auto; justify-self: start; }
 p-message { display: block; margin: 12px 0; }
 .id { width: 4rem; } .name { width: 20%; overflow-wrap: anywhere; }
 .actions { width: 16rem; > div { display: flex; align-items: center; gap: 8px; white-space: nowrap; } }
@@ -22,3 +25,10 @@ p-message { display: block; margin: 12px 0; }
 .reason { margin-top: 20px; } .detail-facts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; padding: 20px 0; margin: 0; border-bottom: 1px solid #dce3e7; }
 dt { color: #647278; font-size: 13px; } dd { margin: 6px 0 0; overflow-wrap: anywhere; } .wrap { overflow-wrap: anywhere; max-width: 280px; }
 @media(max-width:700px) { .platform-page { padding: 16px; } .filters { align-items: stretch; > label { flex: 1 1 100%; } } .provision-form, .detail-facts { grid-template-columns: minmax(0,1fr); } .header-actions { width: 100%; } }
+
+.provision-intro { margin: 0; color: #455b65; line-height: 1.55; }
+.provision-secrets { display: grid; gap: .45rem; }
+.provision-secrets p-password + label { margin-block-start: .35rem; }
+.provision-error { color: #9d2424; margin: 0; font-size: .875rem; }
+.provision-exception { border: 1px solid #dce3e7; border-radius: 6px; padding: .75rem; }
+.provision-exception summary { cursor: pointer; font-weight: 600; }

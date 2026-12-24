@@ -78,7 +78,8 @@ public sealed class MasterDataLifecycleService(
 
         if (!active)
         {
-            if (await context.Users.AnyAsync(u => u.CompanyId == companyId && u.EmissionPointId == id && u.IsActive))
+            if (await context.Users.AnyAsync(u => u.CompanyId == companyId && u.EmissionPointId == id
+                && u.IsActive && u.ContractualIdentity == null))
                 throw new MasterDataLifecycleException("EMISSION_POINT_HAS_ACTIVE_USERS");
             if (await context.CashSessions.AnyAsync(s => s.CompanyId == companyId && s.EmissionPointId == id && s.Status == CashSessionStatus.Open))
                 throw new MasterDataLifecycleException("EMISSION_POINT_HAS_OPEN_CASH_SESSIONS");

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pos.Backend.Api.Core.DTOs;
+using Pos.Backend.Api.Core.Models;
 using Pos.Backend.Api.Core.Security;
 using Pos.Backend.Api.Core.Services;
 using Pos.Backend.Api.WebApi.Filters;
@@ -18,7 +19,9 @@ public sealed class PlatformTenantsController(IPlatformTenantService tenants) : 
     [HttpGet("{id:int}")]
     public Task<PlatformTenantDetailDto> GetById(int id) => tenants.GetByIdAsync(id);
     [HttpPost]
-    public Task<TenantProvisionResult> Provision(TenantProvisionRequest request) => tenants.ProvisionAsync(request);
+    public Task<TenantProvisionResult> Provision(TenantProvisionRequest request) => request.Representative is null
+        ? throw new PlatformException("PRIVACY_REPRESENTATION_VERIFICATION_REQUIRED")
+        : tenants.ProvisionAsync(request);
     [HttpPost("{id:int}/suspend")]
     public Task<PlatformTenantDetailDto> Suspend(int id, TenantLifecycleRequest request) => tenants.SetActiveAsync(id, false, request);
     [HttpPost("{id:int}/activate")]
