@@ -4,16 +4,16 @@
 [PR #208](https://github.com/fhamann79/hfpos/pull/208) integrado en [`7fa6381`](https://github.com/fhamann79/hfpos/commit/7fa63814ea5982a333cec320745998f8a4c91780). Fernando confirmó VALIDADO OK para el HEAD
 `74e4f8c6b1c6c5acf917691a07f41185d288fec5` en el laboratorio sintético.
 Alcance funcional completado y validado. La fase 2 conserva por separado los pendientes jurídicos y operativos.
-Sin autorización de release ni de despliegue. Los [textos de trabajo](PRIVACY_LEGAL_DRAFTS.md) no son publicables.
+RC16 desplegada. Publicación pendiente. Los [textos de trabajo](PRIVACY_LEGAL_DRAFTS.md) no son publicables.
 
 ## Fase 2: decisiones y límites
 
-El 29 de diciembre de 2026 Fernando aprobó las decisiones operativas del paquete privado del 24 de diciembre. Los términos, la política y el acuerdo de encargo consolidados permanecen en el expediente privado. Completar allí la identificación, domicilio y canales. La asesoría ecuatoriana debe validar los textos exactos, bases, plazos y garantías antes de solicitar autorización de publicación.
+El 29 de diciembre de 2026 Fernando aprobó las decisiones operativas del paquete privado del 24 de diciembre. Los términos, la política y el acuerdo de encargo consolidados permanecen en el expediente privado. Fernando aprobó los textos simplificados y condiciones comerciales. Cotejar identificación, canales, bases, plazos y garantías antes de solicitar autorización de publicación.
 
 - Oferta individual para planes mensuales, anuales, promocionales u otros. La oferta fija precios, descuentos, periodicidad y condiciones. La modalidad comercial no activa un módulo de suscripciones.
-- Soporte de lunes a viernes, 09:00–17:00 Ecuador. Acuse en un día hábil como objetivo operativo, sin garantía contractual. Derechos e incidentes conservan sus plazos legales. Revisar las obligaciones de registro, riesgos, impacto y delegado según el tratamiento efectivo de la persona natural.
+- Soporte de lunes a viernes, 09:00–17:00 Ecuador. El horario es operativo. Derechos e incidentes conservan sus plazos legales. Revisar las obligaciones de registro, riesgos, impacto y delegado según el tratamiento efectivo de la persona natural.
 - Calendario objetivo sujeto a validación jurídica y acreditación de ejecución. Cuentas mientras dure el acceso, datos prescindibles durante 30 días tras el cese, registros de seguridad 90 días desde el evento, soporte seis meses desde el cierre, derechos e incidentes dos años desde el cierre, evidencia contractual durante la relación y cinco años después. Los comprobantes alcanzados siguen su plazo fiscal. Documentar excepciones y responsables. La rotación de respaldos elegibles tras 30 días completos tiene alcance propio.
-- Preparar la entrega hasta diez días hábiles antes del cierre como objetivo interno. Verificar instrucción, formatos, entrega, cierre de accesos y supresión por empresa. Aplicar los plazos legales específicos, documentar excepciones y evitar reintroducir datos eliminados al restaurar. Ver [capacidades pendientes](BACKLOG.md). La política objetivo no acredita automatización ni exportación integral.
+- Preparar la entrega según los plazos aplicables. Verificar instrucción, formatos, entrega, cierre de accesos y supresión por empresa. Aplicar los plazos legales específicos, documentar excepciones y evitar reintroducir datos eliminados al restaurar. Ver [capacidades pendientes](BACKLOG.md). La política objetivo no acredita automatización ni exportación integral.
 - Mantener proveedores actuales. El expediente acredita el DPA de alojamiento formalizado y el cierre de la consulta sin respuesta sustantiva, el DPA de correo obtenido y la documentación de red y respaldo recopilada. Revisar cobertura de subencargos, jurisdicciones, accesos, finalidades propias y garantías por flujo. Las regiones indicadas no acreditan todos los accesos. No reabrir consultas ni contratar servicios adicionales.
 - Antes de incorporar terceros, acreditar cobertura y ejecución de los procedimientos indispensables. Las mejoras opcionales y el desarrollo técnico independiente pueden seguir su planificación. La aceptación de #208 no autoriza la activación real.
 
@@ -30,9 +30,9 @@ El 29 de diciembre de 2026 Fernando aprobó las decisiones operativas del paquet
   derechos. HF One actúa por instrucciones al tratar datos por cuenta del
   comercio; para administración de sus propias cuentas, soporte, seguridad y
   otros fines propios, analiza por separado su rol, base y aviso.
-- La asesoría ecuatoriana debe validar textos, inventario por finalidad, plazos,
+- Revisar textos, inventario por finalidad, plazos,
   proveedores/subencargados, transferencias, reparto de responsabilidades y
-  procedimientos antes de autorizar la primera publicación real. No cargar
+  procedimientos antes de autorizar la primera publicación real. Asesoría externa solo ante exigencia específica. No cargar
   ejemplos, plantillas sin completar o expedientes personales en GitHub.
 
 ## Primera matrícula: tres etapas
