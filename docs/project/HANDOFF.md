@@ -34,7 +34,7 @@ RC14. [#193 (datos personales)](https://github.com/fhamann79/hfpos/issues/193)
 quedó integrado y aceptado en sintético por [#208](https://github.com/fhamann79/hfpos/pull/208).
 Alcance funcional completado y desplegado en RC16. El expediente privado contiene los tres documentos revisados y el registro interno, con identificación y canales aprobados. La operación propia se limita a HFSISTEMAS.
 
-**Siguiente paso de privacidad.** Obtener la aprobación jurídica de los textos exactos y registrar en privado la versión, referencia y alcance sobre las cuatro empresas activas. Solicitar a Fernando autorización específica antes de publicar en Plataforma → Documentos de privacidad. La publicación es global e inmediata. Solo la política se expone en el login. Después de comunicarla, registrar únicamente la constancia real de HFSISTEMAS, sin firma consigo mismo. Mantener restringida la incorporación de terceros hasta acreditar proveedores, conservación, devolución y supresión.
+**Siguiente paso de privacidad.** Fernando aprobó los textos simplificados y condiciones comerciales. Cotejar tratamientos, plazos y canales y registrar en privado la versión, referencia y alcance sobre las cuatro empresas activas. Solicitar a Fernando autorización específica antes de publicar en Plataforma → Documentos de privacidad. La publicación es global e inmediata. Solo la política se expone en el login. Después de comunicarla, registrar únicamente la constancia real de HFSISTEMAS, sin firma consigo mismo. Mantener restringida la incorporación de terceros hasta acreditar proveedores, conservación, devolución y supresión.
 
 La matrícula usa tres etapas, separa las acciones tras
 la entrega por cuenta y aísla al representante exclusivamente contractual del
