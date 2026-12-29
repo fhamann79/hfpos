@@ -7,6 +7,19 @@ La transicion elimina el bloqueo de soporte del runtime para v1.0, sujeto a
 validacion; .NET 8 termina soporte el 10-nov-2026 y .NET 10 el 14-nov-2028
 segun la [politica oficial](https://dotnet.microsoft.com/en-us/platform/support/policy).
 
+## Cierre operativo RC16
+
+El 29 de diciembre de 2026 se desplegó [RC16](https://github.com/fhamann79/hfpos/releases/tag/v0.1.0-rc.16) desde `ebfb3554` bajo [DEV-532](https://github.com/fhamann79/hfpos/issues/134). La autorización cubrió la base compartida de cuatro empresas y una sola ejecución del migrador. El acta completa queda en custodia privada.
+
+- [Publicación oficial](https://github.com/fhamann79/hfpos/actions/runs/52573851379). Backend, web y migrador por digest, con revisión OCI, linux/amd64, procedencia y SBOM. PostgreSQL 16.15 conservado.
+- Respaldo externo verificado bajo bloqueo. Cierre HTTPS dual, drenaje y migrador con salida 0. EF 66 → 68 mediante `20261218153923_AddTenantPrivacy` y `20261218232530_RefinePrivacyEnrollment`.
+- Cuatro empresas activas y cuatro ADMIN con los permisos previstos. Login y privacidad validados en aislamiento con el administrador de HFSISTEMAS. La excepción de operación propia se configuró solo en el backend. Sin publicación ni aceptación contractual.
+- Reapertura autorizada a las 19:20 UTC. Dos observadores por familia comprobaron TLS, salud y login 200, endpoints protegidos 401 sin credenciales y SSH disponible. [IPv4](https://api.globalping.io/v1/measurements/2VymMSsooPWSEbYlJ00021mB6) · [IPv6](https://api.globalping.io/v1/measurements/2oxVSVnQe4YooESyf00021mB6).
+- Respaldo programado de las 20:30 CET confirmado por recibo, tamaño y SHA-256. Bloqueo liberado, protección permanente conservada, sesión y agente cerrados. Colas sin pendientes. El fallo SMTP previo queda en [seguimiento independiente](project/BACKLOG.md).
+- [#211](https://github.com/fhamann79/hfpos/pull/211) consolidó el [procedimiento preferente](deployment-runbook.md#operacion-supervisada-201) con Git Bash, agente SSH temporal y tmux. Para recuperar un socket inaccesible, iniciar el agente desde el contexto de ejecución y verificarlo antes y después de la carga local de la clave.
+
+RC16 queda cerrado. DEV-532 sigue abierto para la estabilización del piloto. #158 permanece sin iniciar.
+
 ## Versiones y limites
 
 | Superficie | Base | Candidato |

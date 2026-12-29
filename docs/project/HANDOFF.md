@@ -5,7 +5,7 @@
 2. Frente documental [#186](https://github.com/fhamann79/hfpos/issues/186)
    integrado por #187; estabilización [#134](https://github.com/fhamann79/hfpos/issues/134)
    sigue abierta.
-3. Piloto con [backend RC15, web RC14 y PostgreSQL 16.15](RC15_OPERATIONS.md),
+3. Piloto con [backend y web RC16, PostgreSQL 16.15 y EF 68](../dev-532-dotnet10-lts.md#cierre-operativo-rc16),
    v1.0 no cerrada;
    [#185](https://github.com/fhamann79/hfpos/issues/185)
    abierto. Los ciclos normales posteriores no cierran la incidencia. Ver
@@ -32,16 +32,18 @@ comercial o razón social más RUC con `FiscalSettingsRead`. Las asignaciones
 no cambian y la falta de etiquetas no impide listar. El lote se desplegó en
 RC14. [#193 (datos personales)](https://github.com/fhamann79/hfpos/issues/193)
 quedó integrado y aceptado en sintético por [#208](https://github.com/fhamann79/hfpos/pull/208).
-Alcance funcional completado y validado. La fase 2 consolidó los tres borradores en el expediente privado. Pendientes la aprobación jurídica de los textos exactos, la cobertura de proveedores y la ejecución acreditada de conservación, devolución y supresión antes de incorporar terceros.
-El expediente privado conserva los textos, el anexo de proveedores y los datos de contacto por completar. Consultar [fase 2](PRIVACY_OPERATIONS.md#fase-2-decisiones-y-límites).
-Sin release ni despliegue. La matrícula usa tres etapas, separa las acciones tras
+Alcance funcional completado y desplegado en RC16. El expediente privado contiene los tres documentos revisados y el registro interno, con identificación y canales aprobados. La operación propia se limita a HFSISTEMAS.
+
+**Siguiente paso de privacidad.** Obtener la aprobación jurídica de los textos exactos y registrar en privado la versión, referencia y alcance sobre las cuatro empresas activas. Solicitar a Fernando autorización específica antes de publicar en Plataforma → Documentos de privacidad. La publicación es global e inmediata. Solo la política se expone en el login. Después de comunicarla, registrar únicamente la constancia real de HFSISTEMAS, sin firma consigo mismo. Mantener restringida la incorporación de terceros hasta acreditar proveedores, conservación, devolución y supresión.
+
+La matrícula usa tres etapas, separa las acciones tras
 la entrega por cuenta y aísla al representante exclusivamente contractual del
 acceso comercial. La edición de avisos sigue cuatro etapas guiadas. Consultar
 [flujos, migraciones, gates y recorrido sintético](PRIVACY_OPERATIONS.md)
 y [borradores no publicables](PRIVACY_LEGAL_DRAFTS.md).
 [#195 (UX de Inventario)](BACKLOG.md) quedó integrado y
 aceptado en sintético e incluido desde RC14. Para retomar operaciones, partir
-del [cierre RC15](RC15_OPERATIONS.md) y la
-[metodología de #201](../deployment-runbook.md#operacion-supervisada-201).
+del [cierre RC16](../dev-532-dotnet10-lts.md#cierre-operativo-rc16) y la
+[metodología de #201](../deployment-runbook.md#operacion-supervisada-201), con Git Bash, agente temporal y tmux. El fallo SMTP anterior queda separado en el [backlog](BACKLOG.md), sin reintento. #158 permanece sin iniciar.
 La excepción terminó con RC14; preparar la siguiente release desde su delta
 efectivo y obtener autorización propia antes de tocar producción.
