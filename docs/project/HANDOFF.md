@@ -39,7 +39,7 @@ Alcance funcional completado y desplegado en RC16. El expediente privado contien
 La matrícula usa tres etapas, separa las acciones tras
 la entrega por cuenta y aísla al representante exclusivamente contractual del
 acceso comercial. La edición de avisos sigue cuatro etapas guiadas. Consultar
-[flujos, migraciones, gates y recorrido sintético](PRIVACY_OPERATIONS.md)
+[flujos y recorrido sintético previos a RC16](PRIVACY_OPERATIONS.md)
 y [borradores no publicables](PRIVACY_LEGAL_DRAFTS.md).
 [#195 (UX de Inventario)](BACKLOG.md) quedó integrado y
 aceptado en sintético e incluido desde RC14. Para retomar operaciones, partir
