@@ -5,8 +5,9 @@
 [#193](https://github.com/fhamann79/hfpos/issues/193) · [PR #208](https://github.com/fhamann79/hfpos/pull/208) integrado en [`7fa6381`](https://github.com/fhamann79/hfpos/commit/7fa63814ea5982a333cec320745998f8a4c91780).
 Fernando aceptó el recorrido sintético y la experiencia de uso del HEAD
 `74e4f8c6b1c6c5acf917691a07f41185d288fec5`. [Evidencia R3](https://github.com/fhamann79/hfpos/pull/208#issuecomment-8036714433)
-y [operación](PRIVACY_OPERATIONS.md). Alcance funcional completado y validado. La fase 2 consolidó los tres borradores en el expediente privado. Pendientes la aprobación jurídica de los textos exactos, la cobertura de proveedores y la ejecución acreditada de conservación, devolución y supresión antes de incorporar terceros. Ver [decisiones y límites](PRIVACY_OPERATIONS.md#fase-2-decisiones-y-límites).
-La publicación real, la release y el despliegue requieren autorización propia.
+y [guía de flujos anterior al corte](PRIVACY_OPERATIONS.md). El cierre de RC16 actualiza el estado del despliegue y de la identificación privada. Alcance funcional completado, validado y desplegado en RC16. El expediente privado incluye los tres textos revisados y el registro interno. Fernando aprobó la identificación y los canales. Falta la aprobación jurídica de la versión exacta y la autorización de publicación. Para incorporar terceros siguen pendientes la cobertura de proveedores y la ejecución acreditada de conservación, devolución y supresión.
+
+**RC16 desplegada el 29 dic.** [Release](https://github.com/fhamann79/hfpos/releases/tag/v0.1.0-rc.16) en `ebfb3554`, [imágenes oficiales](https://github.com/fhamann79/hfpos/actions/runs/52573851379). [#211](https://github.com/fhamann79/hfpos/pull/211) integró en `428e808` el [procedimiento preferente](../deployment-runbook.md#operacion-supervisada-201) con Git Bash, agente temporal y tmux. [Cierre DEV-532](../dev-532-dotnet10-lts.md#cierre-operativo-rc16).
 
 **RC15 publicada y desplegada como corrección de seguridad.**
 [`v0.1.0-rc.15`](https://github.com/fhamann79/hfpos/tree/v0.1.0-rc.15) apunta a
@@ -62,7 +63,10 @@ exitosa, con [digests por componente y verificación OCI/SBOM/provenance](https:
 
 ## Producción y aceptación reportadas
 
-**Producción verificada: backend RC15, web RC14, PostgreSQL 16.15.**
+**Producción verificada: backend y web RC16, PostgreSQL 16.15.**
+Una ejecución del migrador llevó EF de 66 a 68. Cuatro empresas activas, cuatro roles ADMIN con permisos de privacidad y excepción de operación propia limitada a HFSISTEMAS. Validación autenticada de su administrador. HTTPS reabierto con autorización, TLS y salud comprobados por IPv4 e IPv6. Respaldo externo verificado antes del corte y tras la reanudación programada. Sin publicación, constancias ni altas de terceros. El [backlog](BACKLOG.md) registra aparte el fallo SMTP previo.
+
+**Antecedente: backend RC15, web RC14, PostgreSQL 16.15.**
 El [acta del 16 dic](RC15_OPERATIONS.md) registra EF 66 sin cambios,
 respaldo externo vigente, validación privada y reapertura dual. El corte no
 modificó correo automático, configuración fiscal ni permisos.
