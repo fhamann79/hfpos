@@ -1,5 +1,7 @@
 # #193: textos de trabajo para revisión jurídica
 
+**Referencia histórica de redacción.** La versión consolidada de los tres textos se conserva en el expediente privado de fase 2. Ver [decisiones y límites](PRIVACY_OPERATIONS.md#fase-2-decisiones-y-límites).
+
 **BORRADORES NO APROBADOS. No publicar ni aceptar en producción.**
 Sustituir los marcadores, verificar hechos, obligaciones y redacción con
 asesoría ecuatoriana y conservar referencia de aprobación del texto final

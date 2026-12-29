@@ -1,11 +1,11 @@
-# Estado verificable: 24 de diciembre de 2026
+# Estado verificable: 29 de diciembre de 2026
 
 ## Código y publicación
 
 [#193](https://github.com/fhamann79/hfpos/issues/193) · [PR #208](https://github.com/fhamann79/hfpos/pull/208) integrado en [`7fa6381`](https://github.com/fhamann79/hfpos/commit/7fa63814ea5982a333cec320745998f8a4c91780).
 Fernando aceptó el recorrido sintético y la experiencia de uso del HEAD
 `74e4f8c6b1c6c5acf917691a07f41185d288fec5`. [Evidencia R3](https://github.com/fhamann79/hfpos/pull/208#issuecomment-8036714433)
-y [operación](PRIVACY_OPERATIONS.md). Pendientes la aprobación de los textos jurídicos definitivos y la verificación de proveedores, ubicaciones, accesos y garantías de tratamiento de datos.
+y [operación](PRIVACY_OPERATIONS.md). Alcance funcional completado y validado. La fase 2 consolidó los tres borradores en el expediente privado. Pendientes la aprobación jurídica de los textos exactos, la cobertura de proveedores y la ejecución acreditada de conservación, devolución y supresión antes de incorporar terceros. Ver [decisiones y límites](PRIVACY_OPERATIONS.md#fase-2-decisiones-y-límites).
 La publicación real, la release y el despliegue requieren autorización propia.
 
 **RC15 publicada y desplegada como corrección de seguridad.**
