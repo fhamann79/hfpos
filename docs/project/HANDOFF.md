@@ -32,7 +32,8 @@ comercial o razón social más RUC con `FiscalSettingsRead`. Las asignaciones
 no cambian y la falta de etiquetas no impide listar. El lote se desplegó en
 RC14. [#193 (datos personales)](https://github.com/fhamann79/hfpos/issues/193)
 quedó integrado y aceptado en sintético por [#208](https://github.com/fhamann79/hfpos/pull/208).
-Pendientes la aprobación de los textos jurídicos definitivos y la verificación de proveedores, ubicaciones, accesos y garantías de tratamiento de datos.
+Alcance funcional completado y validado. La fase 2 consolidó los tres borradores en el expediente privado. Pendientes la aprobación jurídica de los textos exactos, la cobertura de proveedores y la ejecución acreditada de conservación, devolución y supresión antes de incorporar terceros.
+El expediente privado conserva los textos, el anexo de proveedores y los datos de contacto por completar. Consultar [fase 2](PRIVACY_OPERATIONS.md#fase-2-decisiones-y-límites).
 Sin release ni despliegue. La matrícula usa tres etapas, separa las acciones tras
 la entrega por cuenta y aísla al representante exclusivamente contractual del
 acceso comercial. La edición de avisos sigue cuatro etapas guiadas. Consultar
