@@ -151,9 +151,14 @@ Rules:
   or create a deployment launcher or unattended orchestrator. Prefer
   proven standard mechanisms from the
   [deployment runbook](docs/deployment-runbook.md#operacion-supervisada-201),
-  including a temporary SSH agent and an attached tmux session when suitable.
-  Authenticate locally, keep credential custody bounded, and close sessions
-  and temporary credentials deliberately.
+  with Git Bash on Windows, a temporary SSH agent and an attached tmux
+  session as the preferred supervised path. Start the agent in the local
+  execution context that will use it. Verify socket access there before and
+  after Fernando unlocks the key in his visible terminal. Verify host identity,
+  disable agent forwarding and reuse the same bounded authentication and
+  observed session only within the authorized window. On socket failure,
+  disconnection or uncertain execution, stop, reconcile and follow the runbook
+  before continuing. Close the session and its temporary credentials deliberately.
 - Reuse evidence while its assumptions remain valid and adapt checks to the
   actual delta. Avoid duplicate authentication, tests and manual work;
   minimize window time and token use without weakening safety. A synthetic

@@ -17,14 +17,35 @@ universal.
    Fijar candidatos, retorno y alcance en un runbook específico. Ensayar la
    continuidad y los STOP proporcionalmente con datos sintéticos; vincular
    evidencia vigente por control, sin repetir suites aceptadas.
-2. **Un acceso supervisado.** Usar OpenSSH directo con clave del host
-   verificada y agente temporal de alcance local y vida corta cuando sea
-   apropiado. Fernando desbloquea su clave y sudo en su terminal; no pasar
-   secretos al chat ni reenviar el agente. Mantener el operador conectado a
-   tmux si se necesita una sesión reconectable. Usar sesiones SSH directas
-   para enviar comandos secuenciales y consultar marcadores delimitados.
-   Verificar cliente adjunto antes de mutaciones; una desconexión detiene
-   el avance hasta reconciliar el estado. No usar lanzadores.
+2. **Un acceso supervisado.** En Windows, preferir Git Bash y el OpenSSH
+   de Git para el agente, la carga de la clave y las conexiones. Verificar
+   la huella del servidor contra la referencia privada antes de autenticar.
+   Usar `StrictHostKeyChecking=yes` y `ForwardAgent=no` en cada conexión.
+   Mantener una sesión tmux con Fernando conectado y usar SSH directo para
+   enviar comandos secuenciales y consultar marcadores delimitados.
+
+   - Desde el contexto local de Codex que ejecutará SSH, iniciar en primer
+     plano `ssh-agent -D -t 3600 -a "$SOCKET"` y mantener vivo ese proceso.
+     Elegir una ruta nueva en un directorio privado, exclusiva del intento.
+     Acortar la duración a la ventana autorizada si es menor. Registrar en
+     privado el proceso y la ruta, sin copiar claves ni credenciales.
+   - En cada llamada de Git Bash, exportar `SSH_AUTH_SOCK` con esa misma ruta.
+     Antes de cargar la clave, comprobar con `ssh-add -l` desde Codex que el
+     agente responde sin identidades. Un error de conexión es STOP.
+   - Abrir Git Bash visible con el mismo socket. Fernando introduce allí
+     la frase de la clave con `ssh-add -t 3600 "$CLAVE"` o el límite menor
+     acordado. Comprobar desde Codex que el agente devuelve únicamente la
+     identidad esperada y que SSH autentica con `BatchMode=yes`. Fernando
+     introduce sudo en su terminal. Mantener la sesión adjunta y verificarla
+     antes de cada mutación. Reutilizar la autenticación solo para ese corte.
+   - **Recuperación de `Bad file descriptor` (RC16).** Detener el avance y
+     conciliar el estado remoto antes de reintentar. Cerrar solo los recursos
+     del intento afectado. Crear el agente desde el contexto de ejecución de
+     Codex y compartir su socket con la terminal visible para cargar la clave.
+     Verificar la respuesta desde Codex antes y después de la carga. El agente
+     iniciado dentro de la terminal externa había fallado desde Codex.
+     Una desconexión o un resultado incierto exige reconciliar el estado
+     antes de continuar. Nunca repetir un migrador por un fallo de conexión.
 3. **Preflight real sin interrupción.** Validar versión, digests, IDs,
    Compose efectivo, red/guard, salud, sesiones, colas, historial EF y
    respaldo. Solo recopilar campos necesarios, no volcar entornos ni
@@ -50,7 +71,9 @@ universal.
 6. **Cerrar custodia.** Registrar tiempo/evidencia por fase sin secretos,
    verificar guard permanente y tareas de respaldo, liberar el flock y
    cerrar shell privilegiado, tmux y SSH; retirar identidades/agente
-   temporales. Conservar en custodia privada rutas/configuración reales,
+   temporales. Confirmar la salida de SSH, detener solo el agente del intento
+   y retirar su socket residual tras comprobar que pertenece a ese proceso.
+   Conservar en custodia privada rutas/configuración reales,
    recibos completos y material de recuperación. No versionar trazas
    crudas, secretos, certificados, tokens ni snapshots.
 
